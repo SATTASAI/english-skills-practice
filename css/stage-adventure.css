@@ -348,8 +348,6 @@ body:not(:has(.advmap)) .type-dock .muted {color:#fff0cb;}
 .advmap .node .nico .rpg-symbol {width:1.15em;height:1.15em;color:#fff1cc;filter:drop-shadow(0 2px 1px #102d3788);}
 .advmap .me-pin .rpg-symbol,.walker .rpg-symbol,.player-chip .av .rpg-symbol {width:1.18em;height:1.18em;}
 .mascot .rpg-symbol {width:1.16em;height:1.16em;}
-.sheet button .rpg-symbol {width:1.15em;height:1.15em;display:inline-flex;grid-row:auto;background:none;border:none;border-radius:0;}
-.sheet button .rpg-original {display:block;background:none;border:0;grid-row:auto;}
 body .sheet button > span {overflow:hidden;}
 body .topbar .icon-btn {min-width:40px;min-height:40px;}
 @media(prefers-reduced-motion:reduce){.rpg-symbol {transition:none;}}
@@ -375,3 +373,33 @@ body:has(.advmap) .adv-top .menu-btn {min-height:44px;min-width:44px;}
 .advmap .node .nstars i,.advmap .node .nstars i.on,.cel-stars i,.cel-stars i.on {clip-path:none;background:url('../assets/rpg-icon-atlas.webp?v=1') 50% 57.14285714285714% / 900% 800% no-repeat;}
 .advmap .node .nstars i:not(.on),.cel-stars i:not(.on) {filter:grayscale(1);opacity:.6;}
 .adv-top .adv-stat b::before {content:"";display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.15em;background:url('../assets/rpg-icon-atlas.webp?v=1') 50% 57.14285714285714% / 900% 800% no-repeat;}
+
+/* Menu icons: style only the outer tile, never reset a nested sprite's background. */
+body .sheet button > span:not(.rpg-symbol) {
+  display:flex;align-items:center;justify-content:center;grid-row:span 2;grid-column:1;
+  min-height:44px;width:44px;overflow:hidden;
+}
+body .sheet button .rpg-symbol {
+  width:34px;height:34px;display:inline-flex;background:none;border:0;
+  border-radius:0;grid-row:auto;position:relative;
+}
+body .sheet button .rpg-original {background:none;border:0;display:block;}
+body .sheet button .rpg-raster {display:block;width:100%;height:100%;border:0;border-radius:0;background-color:transparent;grid-row:auto;}
+body .sheet button .rpg-atlas {
+  background-image:url('../assets/rpg-icon-atlas.webp?v=1');
+  background-size:900% 800%;background-repeat:no-repeat;
+}
+body .sheet button .rpg-illustration {object-fit:contain;}
+/* Approved 16 portraits, same avatar keys and ordering as existing profiles. */
+.rpg-hero {background-image:url('../assets/rpg-avatars.webp?v=1');background-size:400% 400%;background-repeat:no-repeat;}
+body:not(:has(.advmap)) .avatar-grid {gap:8px;}
+body:not(:has(.advmap)) .avatar-grid .avatar {
+  display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:3px;
+  font-size:clamp(2.4rem,13vw,4.4rem);
+  border-radius:14px;overflow:hidden;
+}
+body:not(:has(.advmap)) .avatar-grid .avatar .rpg-symbol[data-kind="avatar"] {
+  width:100%;height:auto;aspect-ratio:1;display:block;
+}
+body:not(:has(.advmap)) .avatar-grid .avatar.sel {transform:none;box-shadow:0 0 0 2px #ffe18a,0 3px 0 #93642b;}
+body .av .rpg-symbol[data-kind="avatar"],.advmap .me-pin .rpg-symbol[data-kind="avatar"],.walker .rpg-symbol[data-kind="avatar"] {width:1.3em;height:1.3em;}

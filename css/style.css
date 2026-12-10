@@ -390,7 +390,7 @@ b, .pname, .prompt, .q, .menu-tile b, .act b { font-weight: 600; }
 .sheet-handle { width: 44px; height: 5px; border-radius: 9px; background: #d5dae6; margin: 4px auto 8px; }
 .sheet button { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto; text-align: left; padding: 10px; border-radius: 14px; column-gap: 8px; }
 .sheet button:active { background: #f1f4fa; }
-.sheet button span { grid-row: span 2; font-size: 1.6rem; display: flex; align-items: center; justify-content: center; background: #f1f4fa; border-radius: 12px; }
+.sheet button > span { grid-row: span 2; font-size: 1.6rem; display: flex; align-items: center; justify-content: center; background: #f1f4fa; border-radius: 12px; }
 .sheet button small { color: var(--muted); }
 .pop-up { animation: popUp .25s both; }
 @keyframes popUp { from { transform: translateY(100%); } to { transform: none; } }
