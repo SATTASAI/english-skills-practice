@@ -530,3 +530,21 @@ body.fall-lock .mascot-wrap { display: none; }
 .fall-quit { color: #2f2416; background: #fff; border: 1px solid #c9a45c; }
 
 .qmult { color: #e8663d; font-size: .9em; }
+
+/* ---------- หน้าโหลดทรัพยากร ---------- */
+.loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(circle at 50% 30%, #24506a, #142a38 70%); transition: opacity .35s; }
+.loader.out { opacity: 0; pointer-events: none; }
+.ld-card { width: min(360px, 100%); text-align: center; color: #fff; }
+.ld-card h2 { margin: 4px 0 14px; font-size: 1.5rem; color: #ffd66b; letter-spacing: .5px; }
+.ld-mascot { font-size: 4.2rem; display: inline-block; }
+.ld-word { min-height: 156px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 18px; padding: 10px; margin-bottom: 16px; }
+.ld-word .ld-img { width: 92px; height: 92px; object-fit: contain; }
+.ld-word b { font-size: 1.3rem; }
+.ld-word span { opacity: .8; font-size: .95rem; }
+.ld-bar { height: 14px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; }
+.ld-bar > div { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffd66b, #ff9f43); transition: width .2s; }
+.ld-pct { margin-top: 8px; font-size: .95rem; opacity: .9; }
+.ld-tip { min-height: 2.6em; margin: 12px 0 16px; font-size: .9rem; opacity: .85; }
+.ld-go { font-size: 1.2rem; padding: 14px 30px; animation: pulse 1.4s infinite; }

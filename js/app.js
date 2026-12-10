@@ -683,5 +683,6 @@
 
   A.byId("homeBtn").onclick = () => A.me() ? home() : profiles();
   A.byId("player").onclick = () => A.me() && home();
-  A.me() ? home() : profiles();
+  const start = () => A.me() ? home() : profiles();
+  A.boot ? A.boot(start) : start();
 })();
