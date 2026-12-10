@@ -56,7 +56,8 @@
           <span class="pname">${esc(p.name)}<small>Lv.${A.lvInfo(p.xp).lv} · ${A.levels[p.level].name}</small></span>
           <button class="del" data-del="${p.id}" aria-label="ลบ">✕</button></div>`).join("")}
         <button class="profile-card add pop-in" id="add">➕ ผู้เล่นใหม่</button>
-      </div>`);
+      </div>
+      <p class="center"><a class="teacher-link" href="teacher.html">👩‍🏫 สำหรับครู: ดูความก้าวหน้านักเรียน</a></p>`);
     A.$app.querySelectorAll(".profile-card[data-id]").forEach(c => c.onclick = e => {
       if (e.target.dataset.del) return;
       A.db.current = c.dataset.id; A.save(); home();
@@ -82,6 +83,9 @@
         <div class="avatar-grid">${A.AVATARS.map((a, k) => `<button class="avatar ${k ? "" : "sel"}" data-a="${a}">${a}</button>`).join("")}</div>
         <h2>ระดับชั้น</h2>
         <div class="seg" id="lvseg">${Object.values(A.levels).map(L => `<button data-lv="${L.key}" class="${L.key === lv ? "on" : ""}">${L.name}</button>`).join("")}</div>
+        <h2>รหัสห้องเรียน <small class="muted">(จากครู ถ้ามี)</small></h2>
+        <input class="type-input left code-input" id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="เช่น AB12CD">
+        <p class="muted small">ใส่รหัสห้องเพื่อให้ครูเห็นความก้าวหน้า · ไม่ใส่ก็เล่นได้ (เก็บในเครื่องนี้เท่านั้น)</p>
       </div>
       <div class="actions"><button class="btn big" id="go">เริ่มผจญภัย 🚀</button></div>
       ${A.db.profiles.length ? `<div class="actions"><button class="btn alt" id="back">⬅ กลับ</button></div>` : ""}`);
@@ -91,9 +95,24 @@
     A.$app.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => {
       lv = b.dataset.lv; A.$app.querySelectorAll("[data-lv]").forEach(x => x.classList.toggle("on", x === b));
     });
-    A.byId("go").onclick = () => {
-      const name = A.byId("name").value.trim();
+    A.byId("go").onclick = async () => {
+      const name = A.byId("name").value.trim(), code = A.byId("code").value.trim();
       if (!name) { A.toast("พิมพ์ชื่อก่อนนะ"); A.byId("name").focus(); return; }
+      const go = A.byId("go");
+      if (code) {
+        go.disabled = true; go.textContent = "กำลังเชื่อมห้องเรียน…";
+        try {
+          const p = { name, avatar: av };
+          await A.joinClass(p, code);
+          const np = A.newProfile(name, av);
+          Object.assign(np, { level: p.level, serverId: p.serverId, classCode: p.classCode, className: p.className });
+          A.save(); A.sfx("win"); A.toast(`เข้าห้อง ${p.className} แล้ว`); home();
+        } catch (e) {
+          go.disabled = false; go.textContent = "เริ่มผจญภัย 🚀";
+          A.toast(e.status ? e.message : "เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
+        }
+        return;
+      }
       A.newProfile(name, av).level = lv; A.save(); A.sfx("win"); home();
     };
     const back = A.byId("back"); if (back) back.onclick = profiles;
@@ -248,6 +267,7 @@
       <button data-m="games"><span>🎮</span><b>มินิเกม</b><small>เล่น 5 เกมแบบเต็ม</small></button>
       <button data-m="badges"><span>🏅</span><b>เหรียญตรา</b><small>${p.badges.length}/${A.BADGES.length} เหรียญ</small></button>
       <button data-m="sound"><span>🔈</span><b>ทดสอบเสียง</b><small>เช็กเสียงอ่านและเสียงเอฟเฟกต์</small></button>
+      <button data-m="classroom"><span>🏫</span><b>ห้องเรียน</b><small>${p.classCode ? esc(p.className || "") + " · " + p.classCode : "ยังไม่ได้เข้าห้องเรียน"}</small></button>
       <button data-m="switch"><span>👥</span><b>เปลี่ยนผู้เล่น</b><small>${esc(p.name)}</small></button>
     </div>`;
     document.body.appendChild(el);
@@ -255,7 +275,7 @@
     el.onclick = e => { if (e.target === el) close(); };
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
       close();
-      ({ skills: () => chooser("skills"), games: () => chooser("games"), badges, sound: soundTest, switch: profiles })[b.dataset.m]();
+      ({ skills: () => chooser("skills"), games: () => chooser("games"), badges, sound: soundTest, switch: profiles, classroom })[b.dataset.m]();
     });
   }
 
@@ -335,6 +355,7 @@
       if (S && S.left <= 0) fail("time");
     }, 1000);
     const ctx = makeCtx({ diff: s.diff, topic: s.topic.id, passage: s.passage });
+    S.used = ctx.used = new Set(); // คำที่ใช้ไปแล้วในด่าน
     A.preload([...ctx.words, ...ctx.sentences]);
     ctx.answer = ok => onAnswer(ok);
     ctx.gate = (next, idx, n) => gate(next, idx, n);
@@ -434,10 +455,15 @@
     overlay(`<div class="ev-icon">${m.icon}</div><h2>มินิเกมโบนัส!</h2><p><b>${m.name}</b><br>ทำได้ครึ่งหนึ่งขึ้นไป รับรางวัลพิเศษ (เวลาหยุดเดินระหว่างเล่น)</p>`, "ev-mini", "เล่นเลย 🎮", () => {
       S.paused = true; S.inMini = true;
       const ctx = makeCtx({ diff: S.s.diff, topic: S.s.topic.id });
+      // มินิเกมโบนัสใช้คำที่ยังไม่ได้เล่นในด่านก่อน ถ้าไม่พอเติมจากหมวดถัดไป
+      const T = A.L().topics, ti = T.findIndex(t => t.id === S.s.topic.id);
+      const fresh = ctx.words.filter(w => !(S.used && S.used.has(w.en)));
+      ctx.words = fresh.length >= 6 ? fresh : fresh.concat(T[(ti + 1) % T.length].words.filter(w => !(S.used && S.used.has(w.en))));
       ctx.short = true;
       ctx.done = (score, total) => {
         if (!S) return;
         const pct = total ? score / total : 0;
+        A.logEvent({ kind: "bonus", skill: "game", game: m.g, stage: S.i, diff: S.s.diff, score, total, pct: Math.round(pct * 100), stars: 0, passed: pct >= 0.5 ? 1 : 0, xp: 0 });
         S.inMini = false;
         let reward = "";
         if (pct >= 0.5) {
@@ -458,6 +484,9 @@
     if (!S || S.over) return;
     S.over = true; clearInterval(S.tick);
     const i = S.i;
+    A.logEvent({ kind: "stage", skill: { spell: "write", order: "write" }[S.s.sk.g] || S.s.sk.g, game: S.s.sk.g, stage: i, diff: S.s.diff,
+      score: S.correct, total: S.correct + S.wrong, pct: S.correct + S.wrong ? Math.round(S.correct / (S.correct + S.wrong) * 100) : 0,
+      stars: 0, passed: 0, xp: 0, note: why });
     A.stopTimers(); A.hush();
     document.querySelectorAll(".ev-wrap").forEach(e => e.remove());
     A.stageBar = null;
@@ -488,6 +517,33 @@
       h: lostH <= 1, t: timeRatio >= 0.3, unlocked: true } });
   }
 
+
+  // ---------- ห้องเรียน (ส่งความก้าวหน้าให้ครู) ----------
+  function classroom() {
+    const p = A.me();
+    A.header("🏫 ห้องเรียน");
+    const q = (p.syncQ || []).length;
+    A.render(`
+      <div class="card pop-in">
+        ${p.classCode ? `
+          <h2>${esc(p.className || "")}</h2>
+          <p>รหัสห้อง <b class="code-tag">${esc(p.classCode)}</b></p>
+          <p class="muted small">${q ? `มีผลการเล่นรอส่ง ${q} รายการ (จะส่งอัตโนมัติเมื่อมีอินเทอร์เน็ต)` : "ส่งผลการเล่นให้ครูครบแล้ว"}${p.lastSync ? "<br>ส่งล่าสุด " + new Date(p.lastSync).toLocaleString("th-TH") : ""}</p>
+          <div class="actions"><button class="btn" id="syncNow">ส่งข้อมูลตอนนี้</button></div>
+          <h2>ย้ายห้อง</h2>` : `<p class="muted">ใส่รหัสห้องจากครู เพื่อให้ครูเห็นความก้าวหน้าของ${esc(p.name)}</p>`}
+        <input class="type-input left code-input" id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="รหัสห้อง เช่น AB12CD">
+        <div class="actions"><button class="btn" id="join">เข้าห้องเรียน</button></div>
+      </div>
+      <div class="actions"><button class="btn alt" id="back">🗺️ แผนที่</button></div>`);
+    A.byId("back").onclick = home;
+    const sn = A.byId("syncNow"); if (sn) sn.onclick = async () => { await A.flush(p); classroom(); A.toast("ส่งข้อมูลแล้ว"); };
+    A.byId("join").onclick = async () => {
+      const code = A.byId("code").value.trim(); if (!code) return A.toast("ใส่รหัสห้องก่อนนะ");
+      const btn = A.byId("join"); btn.disabled = true; btn.textContent = "กำลังเชื่อม…";
+      try { await A.joinClass(p, code); A.sfx("win"); A.toast(`เข้าห้อง ${p.className} แล้ว`); classroom(); }
+      catch (e) { btn.disabled = false; btn.textContent = "เข้าห้องเรียน"; A.toast(e.status ? e.message : "เชื่อมต่อไม่ได้ ลองใหม่"); }
+    };
+  }
 
   // ---------- ทดสอบเสียง ----------
   function soundTest() {
