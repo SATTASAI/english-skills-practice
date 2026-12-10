@@ -525,3 +525,6 @@ body.fall-lock .mascot-wrap { display: none; }
 .fall-wrap .drop { padding: 4px 8px; }
 .fall-wrap .drop .dpic { width: 36px; height: 36px; }
 .fall-wrap .drop .dtxt { font-size: 1.05rem; }
+.fall-hud { color: #2f2416; background: linear-gradient(#fff6dc, #f0d9a6); border-color: #c9a45c; }
+.fall-hud b { color: #2f2416; }
+.fall-quit { color: #2f2416; background: #fff; border: 1px solid #c9a45c; }
