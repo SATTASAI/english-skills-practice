@@ -1,0 +1,94 @@
+/* English Adventure — fantasy overworld. Scoped to the existing map screen. */
+body:has(.advmap) {
+  background: radial-gradient(ellipse at 50% 0%, #66b1de, #294e68 56%, #173b37) fixed;
+}
+body:has(.advmap) .bg-deco { display:none; }
+body:has(.advmap) .topbar {
+  background: linear-gradient(180deg,#2569a2,#173d66);
+  color:#fff4cf; border-bottom:3px solid #d8a94e;
+  box-shadow:0 4px 12px #142f4366; gap:7px;
+}
+body:has(.advmap) .topbar h1 {
+  text-align:center; font-family:Georgia,"Prompt",serif;
+  font-size:clamp(1rem,5.2vw,1.65rem); font-weight:700;
+  background:linear-gradient(#284d79,#102a4a); border:2px solid #e3b95d;
+  border-radius:10px 10px 17px 17px; padding:7px 3px;
+  color:#fff0bd; text-shadow:0 2px 1px #0d1b31;
+  box-shadow:inset 0 0 0 2px #8f602c,0 3px 0 #765124;
+}
+body:has(.advmap) .topbar .icon-btn, body:has(.advmap) .player-chip {
+  background:linear-gradient(#fff4d5,#e7c17b); border:2px solid #d59b40;
+  box-shadow:inset 0 0 0 1px #fff5c6,0 3px 0 #8d5c2c;
+  color:#382b23; border-radius:13px; flex-shrink:0;
+}
+body:has(.advmap) main {max-width:780px;padding-top:10px;}
+body:has(.advmap) .adv-top {
+  top:calc(64px + env(safe-area-inset-top)); gap:8px;
+  background:linear-gradient(135deg,#fff4d5,#e8c584 50%,#fff1c7);
+  border:2px solid #b77d32; outline:1px solid #f5d78f;
+  border-radius:15px; padding:10px; color:#382a24;
+  box-shadow:inset 0 0 0 3px #fff3c6,0 4px 0 #8a5c2b,0 8px 18px #172a3655;
+}
+.adv-top .av.big {font-size:clamp(2rem,8vw,2.8rem);filter:drop-shadow(0 3px 2px #80552e66);}
+.adv-top .pname {font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.adv-top .lvtag {background:linear-gradient(#3a83d3,#1e4591);border:1px solid #d3b05c;box-shadow:0 2px 0 #152d60;}
+.adv-top .xpbar {height:21px;background:#46301e;border:1px solid #a36b2c;box-shadow:inset 0 2px 4px #23180d88;}
+.adv-top .xpbar>div {background:linear-gradient(#ffe378,#ffae24 42%,#e77a0b);box-shadow:inset 0 0 0 2px #fff1a5,0 0 10px #ffca4a;}
+.adv-top .xpbar span {color:#fffdf2;text-shadow:0 1px 2px #3b200c,0 -1px 1px #3b200c;font-weight:700;}
+.adv-top .adv-stat b {color:#946009;text-shadow:0 1px #fff2b6;}
+.adv-top .adv-stat small {color:#795931;}
+.adv-top .menu-btn {background:linear-gradient(#345d91,#1d315b);color:#fff0c8;border:2px solid #c89648;box-shadow:inset 0 0 0 1px #e9d49a,0 3px 0 #885a2a;}
+.adv-sub {background:#142d45d9;border:1px solid #be9854;border-radius:12px;padding:6px 8px;}
+.adv-sub .seg {background:#0c2034;flex:0 1 170px;min-width:0;}
+.adv-sub .seg button {color:#eddfbe;white-space:nowrap;}
+.adv-sub .seg button.on {background:linear-gradient(#ffe3a0,#c89345);color:#302817;box-shadow:0 2px 0 #7d5429;}
+.adv-sub .muted {color:#fff0c8;text-align:right;font-size:.72rem;}
+.advmap {isolation:isolate;margin-top:8px;background:#63884f;border-top:2px solid #d0b16d;border-bottom:2px solid #d0b16d;}
+.advmap .band {
+  background-image:url('../assets/adventure-landscape.svg');
+  background-size:100% 100%; background-repeat:no-repeat;
+  background-position:center; pointer-events:none;
+}
+.advmap .b-easy {background-color:#79ad60;}
+.advmap .b-medium {background-color:#ad834b; background-blend-mode:multiply;}
+.advmap .b-hard {background-color:#828eb9;background-blend-mode:multiply;}
+.advmap .band::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#16324b22,transparent 12%,transparent 88%,#20362426);}
+.advmap svg {pointer-events:none;z-index:1;}
+.advmap .road {stroke:#e9c68c;stroke-width:32;filter:drop-shadow(0 3px 1px #4c472c88);opacity:1;}
+.advmap .road-dash {stroke:#fff0bb;stroke-width:4;stroke-dasharray:2 11;filter:drop-shadow(0 0 3px #fff0b6);}
+.advmap .node {
+  --gem-hi:#74d8a3;--gem:#128f64;--gem-dark:#07513d;
+  background:radial-gradient(circle at 32% 23%,var(--gem-hi),var(--gem) 52%,var(--gem-dark) 88%);
+  width:70px;height:70px;margin:-35px 0 0 -35px;
+  border:4px solid #dcb45c;box-shadow:inset 0 0 0 2px #fff2b5,inset 0 0 0 5px #3f432e66,0 5px 0 #8d5d29,0 8px 9px #1b352f88;
+  transition:filter .18s,scale .18s; z-index:3;
+}
+.advmap .node.d-easy {background:radial-gradient(circle at 32% 23%,#5bdfb6,#118f66 55%,#07513d);}
+.advmap .node.d-medium {background:radial-gradient(circle at 32% 23%,#ffe3a1,#c77d2d 55%,#854221);}
+.advmap .node.d-hard {background:radial-gradient(circle at 32% 23%,#d5c0ff,#7753c3 55%,#40306c);}
+.advmap .node::before {content:"";position:absolute;inset:5px;border:1px dashed #fff4bf88;border-radius:50%;pointer-events:none;}
+.advmap .node::after {content:"";position:absolute;left:-9px;right:-9px;bottom:-2px;height:24px;border:solid #d5a855;border-width:0 5px 3px;border-radius:0 0 50% 50%;pointer-events:none;}
+.advmap .node.locked {background:radial-gradient(circle at 30% 20%,#aaa8c5,#686987 52%,#3a3c57)!important;border-color:#bdbbc9;box-shadow:inset 0 0 0 2px #dfddea,inset 0 0 0 5px #47425b,0 5px 0 #464451,0 8px 8px #20342777;}
+.advmap .node.locked::after {border-color:#b6a78d;}
+.advmap .node .nlock {width:20px;height:15px;background:linear-gradient(#f4f2ff,#a6a9c7);box-shadow:0 2px 2px #23263c;border-radius:4px;}
+.advmap .node .nlock::before {left:3px;top:-10px;width:14px;height:13px;border-color:#e0dff1;}
+.advmap .node .nico {font-size:1.9rem;filter:drop-shadow(0 2px 2px #172b3880);}
+.advmap .node .nnum {bottom:-11px;min-width:28px;height:24px;line-height:21px;background:linear-gradient(#fff0be,#d6ac66);border:1px solid #996629;color:#342617;font-size:.9rem;box-shadow:0 2px 1px #46341c80;z-index:2;}
+.advmap .node.boss {width:80px;height:80px;margin:-40px 0 0 -40px;}
+.advmap .node.current {width:84px;height:84px;margin:-42px 0 0 -42px;border-color:#ffdb67;z-index:4;animation:questGlow 2.6s ease-in-out infinite;box-shadow:inset 0 0 0 2px #fff9c9,0 5px 0 #99712b,0 0 0 6px #ffe47b70,0 0 24px #ffe975;}
+.advmap .node.current .nico {font-size:2.3rem;}
+.advmap .node.done .nnum {background:linear-gradient(#ffe9a7,#edb73e);}
+.advmap .node .nstars {top:-19px;bottom:auto;filter:drop-shadow(0 1px 1px #322819);}
+.advmap .node .nstars i.on {background:#ffdf52;}
+.advmap .node .me-pin {top:-43px;background:radial-gradient(#fff9da,#e9bb59);border:2px solid #fff0ac;box-shadow:0 0 13px #ffe082;z-index:3;font-size:1.6rem;}
+.advmap .node:active {scale:.94;}
+.advmap .node:focus-visible,body:has(.advmap) button:focus-visible {outline:3px solid #fff3a1;outline-offset:4px;}
+.advmap .band-label {transform:translate(-50%,16px);background:linear-gradient(#fff1c9,#e8c383);border:1px solid #aa7430;color:#48331d;box-shadow:0 3px 0 #89602f,0 4px 6px #30482d66;z-index:4;}
+.advmap .zone {opacity:1;width:88px;z-index:2;gap:0;}
+.advmap .zone .zimg {width:64px;height:64px;object-fit:contain;background:radial-gradient(#fff3c6,#d2b374);border:3px solid #ddb55e;border-radius:17px;box-shadow:0 4px 0 #8b6339,0 5px 10px #243e3a88;}
+.advmap .zone span {margin-top:-4px;background:linear-gradient(#355d86,#172f52);color:#fff4c9;border:1px solid #d3ad5e;border-radius:4px 4px 10px 10px;box-shadow:0 2px 0 #90602d;padding:3px 8px;font-weight:700;}
+.advmap .castle {filter:drop-shadow(0 2px 8px #ffda62);}
+body:has(.advmap) .mascot-wrap .mascot {filter:drop-shadow(0 2px 4px #2e392b);}
+@keyframes questGlow {50% {box-shadow:inset 0 0 0 2px #fff9c9,0 5px 0 #99712b,0 0 0 9px #ffe47b55,0 0 33px #ffde66;}}
+@media(max-width:390px){body:has(.advmap) .topbar{padding-left:8px;padding-right:8px;gap:5px;}body:has(.advmap) .topbar .icon-btn{padding:5px 7px;}body:has(.advmap) .player-chip{padding:3px 6px;}body:has(.advmap) .adv-top{gap:6px;padding:9px 7px;}.adv-top .pname{font-size:.93rem;}.adv-top .menu-btn{padding:6px 9px;}.advmap .zone{width:74px;}.advmap .zone .zimg{width:54px;height:54px;}}
+@media(prefers-reduced-motion:reduce){.advmap .node.current,.advmap .node .me-pin{animation:none;}.advmap .node{transition:none;}}
