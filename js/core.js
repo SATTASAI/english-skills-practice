@@ -217,12 +217,17 @@
   const SFX = {};
   const sfxSrc = { ok: [660, 880], bad: [300, 220], pop: [900], win: [523, 659, 784, 1046], flip: [500] };
   const silent = wav([0], 0.05);
+  const playing = new Set(); // เสียงเอฟเฟกต์ที่กำลังเล่น (หยุดได้ก่อนเปิดไมค์)
   A.sfx = type => {
+    if (A.recording) return; // ห้ามเล่นเสียงระหว่างอัดเสียง: iPhone จะสลับโหมดเสียงแล้วไมค์ไม่ได้ยิน
     try {
       SFX[type] ??= wav(sfxSrc[type] || [600]);
-      const a = new Audio(SFX[type]); a.play().catch(() => {});
+      const a = new Audio(SFX[type]); playing.add(a);
+      a.onended = a.onerror = () => playing.delete(a);
+      a.play().catch(() => playing.delete(a));
     } catch {}
   };
+  A.stopSfx = () => { playing.forEach(a => { try { a.pause(); } catch {} }); playing.clear(); };
 
   // ---------- อ่านออกเสียง (TTS) ----------
   const tts = window.speechSynthesis;
@@ -329,29 +334,54 @@
     "network": "การจับเสียงต้องใช้อินเทอร์เน็ต ตรวจการเชื่อมต่อแล้วลองใหม่"
   };
   // ฟังหนึ่งครั้ง: แสดงคำที่ได้ยินระหว่างพูด หยุดเองเมื่อได้ผลหรือครบเวลา
+  // ฟังเสียงพูด 1 ครั้ง — คืนตัวควบคุมที่มี stop()/abort()
+  // iPhone: ต้องหยุดเสียงอ่าน/เสียงเอฟเฟกต์ให้เงียบก่อนเริ่ม ไม่งั้นไมค์จะไม่ได้ยินอะไรเลย (มักเกิดหลังมินิเกมที่มีเสียงเยอะ)
   A.listenOnce = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
-    const r = new A.SR();
-    r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
-    let done = false, last = "", errCode = "";
+    let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, startT = 0, retried = false, cancelled = false, heard = false;
     const finish = alts => { if (done) return; done = true; onResult(alts.filter(Boolean)); };
-    r.onresult = e => {
-      const res = e.results[e.results.length - 1];
-      const alts = Array.from(res).map(a => a.transcript.trim());
-      last = Array.from(e.results).map(x => x[0].transcript).join(" ").trim() || last;
-      onInterim && onInterim(last);
-      if (res.isFinal) { finish(alts.concat(last)); try { r.stop(); } catch {} }
-    };
-    r.onerror = e => { errCode = e.error; };
-    r.onend = () => {
-      clearTimeout(timer);
+    const end = () => {
+      if (ended) return; ended = true; A.recording = false; clearTimeout(timer);
       if (!done && last) finish([last]); // Safari บางครั้งไม่ส่งผลสุดท้าย ใช้คำล่าสุดที่ได้ยินแทน
-      if (!done && errCode && errCode !== "aborted") A.toast(A.SR_TIPS[errCode] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
-      else if (!done && !errCode) A.toast(A.SR_TIPS["no-speech"]);
+      if (!done && !cancelled) {
+        if (errCode && errCode !== "aborted") A.toast(A.SR_TIPS[errCode] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
+        else if (!errCode) A.toast(A.SR_TIPS["no-speech"]);
+      }
       onEnd(done, errCode);
     };
-    const timer = setTimeout(() => { try { r.stop(); } catch {} }, maxMs);
-    try { r.start(); } catch { clearTimeout(timer); onEnd(false, "start"); }
-    return r;
+    const start = () => {
+      if (cancelled) return end();
+      r = new A.SR();
+      r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+      r.onspeechstart = r.onsoundstart = () => { heard = true; };
+      r.onresult = e => {
+        heard = true;
+        const res = e.results[e.results.length - 1];
+        const alts = Array.from(res).map(a => a.transcript.trim());
+        last = Array.from(e.results).map(x => x[0].transcript).join(" ").trim() || last;
+        onInterim && onInterim(last);
+        if (res.isFinal) { finish(alts.concat(last)); try { r.stop(); } catch {} }
+      };
+      r.onerror = e => { errCode = e.error; };
+      r.onend = () => {
+        // จบเร็วผิดปกติโดยไม่ได้ยินอะไรและไม่มี error = ไมค์ยังไม่พร้อม → ลองใหม่อัตโนมัติ 1 ครั้ง
+        if (!done && !last && !heard && !cancelled && !retried && (!errCode || errCode === "no-speech" || errCode === "audio-capture") && Date.now() - startT < 1500) {
+          retried = true; errCode = ""; return setTimeout(start, 350);
+        }
+        end();
+      };
+      startT = Date.now();
+      clearTimeout(timer); timer = setTimeout(() => { try { r.stop(); } catch {} }, maxMs);
+      try { r.start(); } catch (e) { errCode = "start"; end(); }
+    };
+    // เงียบก่อนเปิดไมค์: หยุดเสียงอ่านและเอฟเฟกต์ แล้วรอให้เสียงหยุดจริง (สูงสุด ~1 วินาที)
+    A.recording = true; A.hush(); A.stopSfx();
+    const tts = window.speechSynthesis, t0 = Date.now();
+    const wait = () => (tts && (tts.speaking || tts.pending) && Date.now() - t0 < 1000) ? setTimeout(wait, 100) : setTimeout(start, 250);
+    wait();
+    return {
+      stop: () => { if (r) { try { r.stop(); } catch {} } else { cancelled = true; } },
+      abort: () => { cancelled = true; if (r) { try { r.abort(); } catch {} } }
+    };
   };
 
   // ---------- มาสคอต ----------
