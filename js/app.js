@@ -335,6 +335,7 @@
       if (S && S.left <= 0) fail("time");
     }, 1000);
     const ctx = makeCtx({ diff: s.diff, topic: s.topic.id, passage: s.passage });
+    S.used = ctx.used = new Set(); // คำที่ใช้ไปแล้วในด่าน
     A.preload([...ctx.words, ...ctx.sentences]);
     ctx.answer = ok => onAnswer(ok);
     ctx.gate = (next, idx, n) => gate(next, idx, n);
@@ -434,6 +435,10 @@
     overlay(`<div class="ev-icon">${m.icon}</div><h2>มินิเกมโบนัส!</h2><p><b>${m.name}</b><br>ทำได้ครึ่งหนึ่งขึ้นไป รับรางวัลพิเศษ (เวลาหยุดเดินระหว่างเล่น)</p>`, "ev-mini", "เล่นเลย 🎮", () => {
       S.paused = true; S.inMini = true;
       const ctx = makeCtx({ diff: S.s.diff, topic: S.s.topic.id });
+      // มินิเกมโบนัสใช้คำที่ยังไม่ได้เล่นในด่านก่อน ถ้าไม่พอเติมจากหมวดถัดไป
+      const T = A.L().topics, ti = T.findIndex(t => t.id === S.s.topic.id);
+      const fresh = ctx.words.filter(w => !(S.used && S.used.has(w.en)));
+      ctx.words = fresh.length >= 6 ? fresh : fresh.concat(T[(ti + 1) % T.length].words.filter(w => !(S.used && S.used.has(w.en))));
       ctx.short = true;
       ctx.done = (score, total) => {
         if (!S) return;
