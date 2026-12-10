@@ -165,7 +165,7 @@
         <div class="band b-hard" style="top:0;height:${H - 80 - 19.5 * gap}px"></div>
         <div class="band b-medium" style="top:${H - 80 - 19.5 * gap}px;height:${10 * gap}px"></div>
         <div class="band b-easy" style="top:${H - 80 - 9.5 * gap}px;bottom:0"></div>
-        <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none"><path class="road" d="${path}"/><path class="road-dash" d="${path}"/></svg>
+        <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none"><path class="road-edge" d="${path}"/><path class="road" d="${path}"/><path class="road-dash" d="${path}"/></svg>
         ${[0, 10, 20].map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">${A.DIFFS[bandOf(k)].icon} ${["ช่วงง่าย", "ช่วงกลาง", "ช่วงยาก"][k / 10]}</div>`).join("")}
         ${[...Array(STAGE_N).keys()].filter(i => i % 3 === 0).map(i => {
           const t = stageInfo(i).topic, side = pts[i].x > 50 ? "left" : "right";
