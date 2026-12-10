@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const paths = {
+    menu:'<path d="M4 5h16M4 12h16M4 19h16"/>',
     home:'<path d="m2 11 10-8 10 8M5 10v11h14V10M9 21v-7h6v7"/>',
     book:'<path d="M12 5c-3-3-7-3-10-2v15c4-1 7 0 10 3 3-3 6-4 10-3V3c-3-1-7-1-10 2zm0 0v16M5 7l4 1m6 0 4-1M5 11l4 1m6 0 4-1"/>',
     headphones:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h3a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm18 0h-3a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"/>',
@@ -71,7 +72,7 @@
     trash:'<path d="M4 6h16M8 6V3h8v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>'
   };
   const symbols = {
-    "🏠":"home","📖":"book","🎧":"headphones","👂":"ear","🗣":"talk","💬":"chat","✍":"quill","🧩":"puzzle","🧠":"brain","🎈":"balloon","🌧":"rain","⚡":"bolt","🔍":"search","➕":"plus","🚀":"rocket","⬅":"back","🏆":"trophy","✔":"check","✖":"cross","▶":"play","🎯":"target","🎮":"game","🏅":"medal","🔈":"sound","🔊":"sound","👥":"people","👑":"crown","❤":"heart","🤍":"heart-empty","⏱":"clock","⚠":"warning","🗺":"map","⛈":"storm","🎁":"gift","🔥":"fire","✨":"spark","🎉":"celebration","💪":"strength","💔":"broken","🔁":"repeat","🟢":"green","🟡":"yellow","🔴":"red","🔒":"lock","⭐":"star","📋":"clipboard","🌱":"leaf","💯":"target","🌟":"star","🥉":"medal","🥈":"medal","🥇":"medal","✅":"check","🐢":"turtle","🎤":"mic","➡":"next","🏁":"flag","🏳":"flag","⏺":"record","💡":"bulb","↩":"back","🐾":"paw","🍎":"apple","🎨":"palette","🔢":"numbers","🖐":"hand","🎒":"bag","👨‍👩‍👧":"people","🌳":"tree","🍞":"bread","🧑‍🏫":"school","🏙":"city","🌦":"rain","🍜":"food","🚆":"train","💻":"computer","🏃":"run","😀":"smile","⚽":"ball","🦒":"giraffe","🗑":"trash","❌":"cross","✕":"cross"
+    "☰":"menu","🏠":"home","📖":"book","🎧":"headphones","👂":"ear","🗣":"talk","💬":"chat","✍":"quill","🧩":"puzzle","🧠":"brain","🎈":"balloon","🌧":"rain","⚡":"bolt","🔍":"search","➕":"plus","🚀":"rocket","⬅":"back","🏆":"trophy","✔":"check","✖":"cross","▶":"play","🎯":"target","🎮":"game","🏅":"medal","🔈":"sound","🔊":"sound","👥":"people","👑":"crown","❤":"heart","🤍":"heart-empty","⏱":"clock","⚠":"warning","🗺":"map","⛈":"storm","🎁":"gift","🔥":"fire","✨":"spark","🎉":"celebration","💪":"strength","💔":"broken","🔁":"repeat","🟢":"green","🟡":"yellow","🔴":"red","🔒":"lock","⭐":"star","📋":"clipboard","🌱":"leaf","💯":"target","🌟":"star","🥉":"medal","🥈":"medal","🥇":"medal","✅":"check","🐢":"turtle","🎤":"mic","➡":"next","🏁":"flag","🏳":"flag","⏺":"record","💡":"bulb","↩":"back","🐾":"paw","🍎":"apple","🎨":"palette","🔢":"numbers","🖐":"hand","🎒":"bag","👨‍👩‍👧":"people","🌳":"tree","🍞":"bread","🧑‍🏫":"school","🏙":"city","🌦":"rain","🍜":"food","🚆":"train","💻":"computer","🏃":"run","😀":"smile","⚽":"ball","🦒":"giraffe","🗑":"trash","❌":"cross","✕":"cross"
   };
   // Distinct heraldic animal portraits keep each saved avatar recognizable.
   const animals = {
@@ -104,7 +105,7 @@
     if(type==="koala") mark='<ellipse cx="12" cy="15" rx="2" ry="3" fill="#343b49"/>';
     return '<g stroke="#684a30" stroke-width=".9">'+ears+face+mark+eyes+'</g>';
   }
-  const pattern=/(?:\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*|[↩✕])/gu;
+  const pattern=/(?:\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*|[↩✕☰])/gu;
   const ns="http://www.w3.org/2000/svg";
   function icon(raw) {
     const key=raw.replace(/[\uFE0F\uFE0E]/g,""), av=animals[key], kind=av?"avatar":symbols[key];
