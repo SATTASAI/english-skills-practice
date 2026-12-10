@@ -47,6 +47,7 @@
   function sfx(ok) {
     try {
       actx ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
       const notes = ok ? [660, 880] : [300, 220];
       notes.forEach((f, i) => {
         const o = actx.createOscillator(), g = actx.createGain();
@@ -61,21 +62,41 @@
 
   // ---------- text to speech ----------
   const tts = window.speechSynthesis;
-  let voice = null;
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let voice = null, unlocked = false, lastUtter = null, iosHintShown = false;
   function pickVoice() {
     if (!tts) return;
-    const vs = tts.getVoices().filter(v => /^en[-_]/i.test(v.lang));
-    voice = vs.find(v => /en[-_]US/i.test(v.lang) && /samantha|google|aria|jenny/i.test(v.name))
-      || vs.find(v => /en[-_]US/i.test(v.lang)) || vs[0] || null;
+    const vs = tts.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
+    // iOS มีเสียงแปลก ๆ (Albert, Bubbles ฯลฯ) จึงเลือกเฉพาะเสียงมาตรฐาน ถ้าไม่มีให้ระบบเลือกเอง
+    voice = vs.find(v => /samantha|google us|aria|jenny/i.test(v.name)) || (isIOS ? null : vs[0]) || null;
   }
-  if (tts) { pickVoice(); tts.onvoiceschanged = pickVoice; }
+  if (tts) {
+    pickVoice();
+    if (tts.addEventListener) tts.addEventListener("voiceschanged", pickVoice); else tts.onvoiceschanged = pickVoice;
+    // iOS Safari ต้องเริ่มเสียงครั้งแรกจากการแตะของผู้ใช้โดยตรง
+    const unlock = () => {
+      if (unlocked) return;
+      unlocked = true;
+      try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; tts.speak(u); } catch {}
+      try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {}
+    };
+    document.addEventListener("touchend", unlock, true);
+    document.addEventListener("click", unlock, true);
+  }
   function speak(text, slow) {
     if (!tts) { toast("เครื่องนี้ไม่รองรับการอ่านออกเสียง"); return; }
-    tts.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-US"; if (voice) u.voice = voice;
     u.rate = slow ? 0.55 : 0.85;
-    tts.speak(u);
+    lastUtter = u; // กัน Safari เก็บกวาดทิ้งก่อนพูดจบ
+    if (isIOS && !iosHintShown) { iosHintShown = true; toast("ถ้าไม่มีเสียง: ปิดโหมดเงียบ (สวิตช์ข้างเครื่อง) และเพิ่มเสียง"); }
+    if (tts.speaking || tts.pending) {
+      tts.cancel();
+      setTimeout(() => tts.speak(u), 80); // iOS ทิ้งคำพูดที่สั่งทันทีหลัง cancel
+    } else {
+      tts.resume();
+      tts.speak(u);
+    }
   }
 
   // ---------- speech recognition ----------
