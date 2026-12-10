@@ -39,6 +39,15 @@
   A.esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   A.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   A.pick = (arr, n) => A.shuffle(arr).slice(0, n);
+  // สำรับไม่ซ้ำ: หยิบทีละใบจนหมดสำรับก่อนสับใหม่ และไม่ให้ใบแรกของสำรับใหม่ซ้ำกับใบล่าสุด
+  A.deck = arr => {
+    let cards = [], last = null;
+    return (avoid = () => false) => {
+      if (!cards.length) { cards = A.shuffle(arr); if (cards.length > 1 && cards[0] === last) cards.push(cards.shift()); }
+      let i = cards.findIndex(c => !avoid(c)); if (i < 0) i = 0;
+      last = cards.splice(i, 1)[0]; return last;
+    };
+  };
   A.$app = document.getElementById("app");
   A.render = html => {
     A.stopTimers(); A.$app.innerHTML = html; window.scrollTo(0, 0);

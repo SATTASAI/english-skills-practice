@@ -510,3 +510,18 @@ button, .choice, .tile, .mem, .ws-cell, .node, .balloon { -webkit-user-select: n
 .code-input { text-transform: uppercase; letter-spacing: 2px; }
 .code-tag { font-family: ui-monospace, Menlo, monospace; letter-spacing: 2px; background: #eef2ff; color: var(--primary); border-radius: 8px; padding: 2px 8px; font-weight: 700; }
 .teacher-link { color: var(--muted); font-size: .9rem; }
+
+/* มินิเกมคำหล่น: เต็มจอ พอดีกับพื้นที่เหนือแป้นพิมพ์ */
+body.fall-lock { overflow: hidden; overscroll-behavior: none; }
+body.fall-lock .mascot-wrap { display: none; }
+.fall-wrap { position: fixed; left: 0; right: 0; top: 0; height: 100vh; z-index: 30; display: flex; flex-direction: column; gap: 6px;
+  padding: calc(6px + env(safe-area-inset-top)) 10px 6px; background: var(--bg1); max-width: 720px; margin: 0 auto; }
+.fall-hud { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1.05rem; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; flex: none; }
+.fall-quit { background: #eef1f8; border-radius: 10px; padding: 4px 10px; font-weight: 600; font-size: .9rem; }
+.fall-wrap .field { flex: 1 1 auto; height: auto; min-height: 120px; border-radius: 18px; }
+.fall-dock { flex: none; }
+.fall-dock .type-input { font-size: 1.3rem; padding: 9px 12px; }
+.fall-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: rgba(255,255,255,.75); font-size: .8rem; pointer-events: none; }
+.fall-wrap .drop { padding: 4px 8px; }
+.fall-wrap .drop .dpic { width: 36px; height: 36px; }
+.fall-wrap .drop .dtxt { font-size: 1.05rem; }

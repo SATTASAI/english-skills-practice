@@ -18,6 +18,7 @@
     const pool = isWord ? ctx.words : ctx.sentences;
     const nChoice = isWord ? { easy: 3, medium: 4, hard: 6 }[ctx.diff] : { easy: 3, medium: 4, hard: 4 }[ctx.diff];
     const qs = pick(pool, Math.min(isWord ? 8 : 6, pool.length));
+    qs.forEach(q => ctx.used && ctx.used.add(q.en));
     const extra = isWord ? ctx.allWords : ctx.allSentences;
     const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;
@@ -55,6 +56,7 @@
   G.speak = (ctx, mode) => {
     const pool = mode === "sentence" ? ctx.sentences : ctx.words;
     const qs = pick(pool, Math.min(6, pool.length));
+    qs.forEach(q => ctx.used && ctx.used.add(q.en));
     const th = { easy: [35, 55, 75], medium: [45, 65, 82], hard: [55, 75, 90] }[ctx.diff];
     const starsOf = pct => pct >= th[2] ? 3 : pct >= th[1] ? 2 : pct >= th[0] ? 1 : 0;
     const [gate, ans] = hooks(ctx);
@@ -186,6 +188,7 @@
     let pool = ctx.words.filter(w => /^[a-z]+$/i.test(w.en) && w.en.length <= maxLen);
     if (pool.length < 6) pool = ctx.allWords.filter(w => /^[a-z]+$/i.test(w.en) && w.en.length <= maxLen);
     const qs = pick(pool, Math.min(8, pool.length));
+    qs.forEach(q => ctx.used && ctx.used.add(q.en));
     const typing = ctx.diff === "hard";
     const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;
