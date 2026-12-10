@@ -10,7 +10,11 @@
     return { en, th, pic: img || `${lv}-${slug(en)}`, ...extra }; // pic = ชื่อไฟล์ภาพใน img/
   });
   A.IMG_V = 4;
-  A.img = (x, cls = "") => `<img class="im ${cls}" src="img/${x.pic || x.img}.webp?v=${A.IMG_V}" alt="${A.esc(x.en || x.title || "")}" draggable="false">`;
+  const imgSrc = x => `img/${x.pic || x.img}.webp?v=${A.IMG_V}`;
+  A.img = (x, cls = "") => `<img class="im ${cls}" src="${imgSrc(x)}" alt="${A.esc(x.en || x.title || "")}" draggable="false" decoding="async">`;
+  const loaded = new Set();
+  A.preload = list => list.forEach(x => { const u = imgSrc(x); if (loaded.has(u)) return; loaded.add(u); const i = new Image(); i.decoding = "async"; i.src = u; });
+  A.idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 400));
   A.levels = {};
   for (const [key, L] of Object.entries(window.CONTENT)) {
     const topics = L.topics.map(t => {
@@ -298,4 +302,9 @@
     ${inner}
     ${A.mascotHTML()}
   `;
+
+  // service worker (เฉพาะ https)
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
 })();
