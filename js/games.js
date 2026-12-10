@@ -51,10 +51,11 @@
     const showText = ctx.diff === "hard";
     const pool = poolOf(ctx, count + 2);
     const colors = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f45", "#ff8fab"];
+    const nextTarget = A.deck(pool); // คำเป้าหมายไม่ซ้ำกันในแต่ละรอบ
     let r = 0, score = 0;
     const next = () => {
       if (r >= rounds) return ctx.done(score, rounds);
-      const opts = pick(pool, count), target = opts[Math.floor(Math.random() * count)];
+      const target = nextTarget(), opts = shuffle([target, ...pick(pool.filter(x => x !== target), count - 1)]);
       let over = false;
       A.render(A.shell(`
         <div class="card center pop-in slim">
@@ -96,27 +97,50 @@
   G.falling = ctx => {
     const cfg = { easy: { every: 3400, fall: 13000 }, medium: { every: 2600, fall: 10000 }, hard: { every: 2000, fall: 8500 } }[ctx.diff];
     const pool = poolOf(ctx, 8, w => /^[a-z ]+$/i.test(w.en));
+    const nextWord = A.deck(pool); // คำไม่วนซ้ำจนกว่าจะครบทุกคำ
     const TIME = ctx.short ? 30 : 60;
-    let lives = 3, cleared = 0, missed = 0, left = TIME, items = [], over = false, last = 0, spawnAt = 0;
+    let lives = 3, cleared = 0, missed = 0, left = TIME, items = [], over = false, last = 0, spawnAt = 0, lastH = 0;
+    // จอเกมแบบเต็มหน้าจอที่ "ยึด" ตามพื้นที่ที่มองเห็นจริง: แป้นพิมพ์เปิดแล้วสนามหดลงอยู่เหนือแป้นพิมพ์ ไม่เลื่อนหนีจอ
     A.render(`
-      <div class="hud"><div class="stat-row big"><span>⏱️ <b id="tleft">${TIME}</b></span><span id="lives">❤️❤️❤️</span><span>⭐ <b id="sc">0</b></span></div></div>
-      <div class="field" id="field"></div>
-      <div class="type-dock">
-        <input class="type-input" id="inp" placeholder="พิมพ์คำที่เห็นแล้วกด Enter" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-        <p class="muted small center">${ctx.diff === "hard" ? "ดูภาพ + คำแปล แล้วพิมพ์คำภาษาอังกฤษ" : "พิมพ์คำให้ทันก่อนตกถึงพื้น"}</p>
-      </div>
-      ${A.mascotHTML()}`);
+      <div class="fall-wrap" id="fallWrap">
+        <div class="fall-hud">
+          <span>⏱️ <b id="tleft">${TIME}</b></span><span id="lives">❤️❤️❤️</span><span>⭐ <b id="sc">0</b></span>
+          <button class="fall-quit" id="fallQuit" aria-label="จบเกม">จบ</button>
+        </div>
+        <div class="field" id="field"><div class="fall-hint">${ctx.diff === "hard" ? "ดูภาพ + คำแปล แล้วพิมพ์คำภาษาอังกฤษ" : "พิมพ์คำให้ทันก่อนตกถึงพื้น"}</div></div>
+        <div class="fall-dock">
+          <input class="type-input" id="inp" placeholder="พิมพ์คำที่เห็น" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        </div>
+      </div>`);
     A.header("🌧️ คำหล่นจากฟ้า");
-    const field = A.byId("field"), inp = A.byId("inp");
-    inp.focus();
+    const wrap = A.byId("fallWrap"), field = A.byId("field"), inp = A.byId("inp"), vv = window.visualViewport;
+    const fit = () => {
+      if (!wrap.isConnected) return;
+      wrap.style.top = (vv ? vv.offsetTop : 0) + "px";
+      wrap.style.height = (vv ? vv.height : innerHeight) + "px";
+    };
+    fit();
+    document.body.classList.add("fall-lock");
+    if (vv) { vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
+    window.addEventListener("resize", fit);
+    const prevLeave = A.onLeave;
+    A.onLeave = () => {
+      prevLeave && prevLeave();
+      document.body.classList.remove("fall-lock");
+      if (vv) { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); }
+      window.removeEventListener("resize", fit);
+    };
+    inp.focus({ preventScroll: true });
+    field.onclick = () => inp.focus({ preventScroll: true }); // แตะสนามเพื่อเปิดแป้นพิมพ์อีกครั้ง
+    A.byId("fallQuit").onclick = () => finish();
     const H = () => field.clientHeight;
     const spawn = () => {
-      const w = pick(pool.filter(p => !items.some(it => it.w === p)), 1)[0]; if (!w) return;
+      const w = nextWord(p => items.some(it => it.w === p)); if (!w || items.some(it => it.w === w)) return;
       const el = document.createElement("div");
       el.className = "drop";
       el.innerHTML = ctx.diff === "hard" ? `<span class="dpic">${A.img(w)}</span><span class="dth">${esc(w.th)}</span>`
         : ctx.diff === "medium" ? `<span class="dtxt">${esc(w.en)}</span>` : `<span class="dpic">${A.img(w)}</span><span class="dtxt">${esc(w.en)}</span>`;
-      el.style.left = (5 + Math.random() * 60) + "%";
+      el.style.left = (4 + Math.random() * 56) + "%";
       field.appendChild(el);
       items.push({ w, el, y: -50 });
     };
@@ -129,7 +153,7 @@
     const finish = () => {
       if (over) return; over = true; inp.blur();
       const total = Math.max(cleared + missed + items.length, 1);
-      A.later(() => ctx.done(cleared, total), 700);
+      A.later(() => { A.onLeave && A.onLeave(); A.onLeave = null; ctx.done(cleared, total); }, 700);
     };
     inp.addEventListener("input", () => {
       const v = inp.value.trim().toLowerCase(); if (!v) return;
@@ -148,6 +172,9 @@
       const dt = last ? Math.min(t - last, 50) : 16; last = t;
       if (t >= spawnAt) { spawn(); spawnAt = t + cfg.every; }
       const h = H(), speed = (h + 60) / cfg.fall;
+      // แป้นพิมพ์เปิด/ปิดแล้วสนามเปลี่ยนความสูง: ย่อ/ขยายตำแหน่งคำตามสัดส่วน ไม่ให้คำตกถึงพื้นทันที
+      if (lastH && h !== lastH) items.forEach(it => { it.y = it.y * h / lastH; });
+      lastH = h;
       for (const it of items.slice()) {
         it.y += speed * dt; it.el.style.transform = `translateY(${it.y}px)`;
         if (it.y > h - 40) { items = items.filter(x => x !== it); lose(it); if (over) return false; }
@@ -158,12 +185,15 @@
   // ---------- ตอบไวจับเวลา ----------
   G.quiz = ctx => {
     const nChoice = { easy: 3, medium: 4, hard: 4 }[ctx.diff], target = ({ easy: 8, medium: 10, hard: 12 }[ctx.diff]) / (ctx.short ? 2 : 1);
-    const TIME = ctx.short ? 30 : 60, pool = poolOf(ctx, 6);
+    const TIME = ctx.short ? 30 : 60, pool = poolOf(ctx, 6), nextQ = A.deck(pool);
     let left = TIME, score = 0, answered = 0, combo = 0, over = false, q = 0;
+    // เวลาโบนัสจากคอมโบมีเพดานรวม และเกมมีเวลาสูงสุดตายตัว เล่นเก่งแค่ไหนเวลาก็หมดแน่นอน
+    const BONUS_CAP = Math.round(TIME * 0.25), HARD_LIMIT = TIME + BONUS_CAP, t0 = Date.now();
+    let bonusUsed = 0;
     const finish = () => { if (over) return; over = true; A.later(() => ctx.done(score, Math.max(answered, target)), 500); };
     const ask = () => {
       if (over) return;
-      const t = pick(pool, 1)[0];
+      const t = nextQ();
       const others = pick(pool.filter(x => x !== t && x.th !== t.th), nChoice - 1);
       const opts = shuffle([t, ...others]);
       const type = q++ % 2; // 0 = ภาพ→อังกฤษ, 1 = อังกฤษ→ไทย
@@ -181,13 +211,19 @@
         if (done || over) return; done = true; answered++;
         const ok = opts[+b.dataset.k] === t;
         b.classList.add(ok ? "ok" : "bad");
-        if (ok) { score++; combo++; A.sfx("ok"); A.floatText(combo >= 3 ? `🔥 x${combo}` : "+1", b); if (combo >= 3) { left += 2; } }
+        let gained = 0;
+        if (ok) {
+          score++; combo++; A.sfx("ok");
+          // ได้เวลาเพิ่มทุก ๆ คอมโบ 3 ข้อ (3, 6, 9…) จนกว่าจะครบเพดานโบนัส
+          if (combo % 3 === 0 && bonusUsed < BONUS_CAP) { gained = Math.min(2, BONUS_CAP - bonusUsed); bonusUsed += gained; left += gained; }
+          A.floatText(combo >= 3 ? `🔥 x${combo}` : "+1", b);
+        }
         else {
           combo = 0; A.sfx("bad");
           A.byId("qbox").querySelectorAll(".choice")[opts.indexOf(t)].classList.add("ok");
           if (ctx.diff === "hard") left = Math.max(0, left - 5);
         }
-        A.react(ok, ok ? (combo >= 3 ? `คอมโบ ${combo}! +2 วิ` : undefined) : `${t.en} = ${t.th}`);
+        A.react(ok, ok ? (gained ? `คอมโบ ${combo}! +${gained} วิ` : combo >= 3 ? `คอมโบ ${combo}!` : undefined) : `${t.en} = ${t.th}`);
         A.byId("qsc").textContent = score; A.byId("combo").textContent = combo;
         A.later(ask, ok ? 280 : 900);
       });
@@ -198,13 +234,13 @@
         <div class="stat-row big"><span>⏱️ <b id="tleft">${TIME}</b></span><span>⭐ <b id="qsc">0</b></span><span>🔥 <b id="combo">0</b></span></div>
       </div>
       <div id="qbox"></div>
-      ${A.mascotHTML(ctx.diff === "hard" ? "ตอบผิดเสียเวลา 5 วินาทีนะ!" : "ตอบถูกติดกัน 3 ข้อ ได้เวลาเพิ่ม!")}`);
+      ${A.mascotHTML(ctx.diff === "hard" ? "ตอบผิดเสียเวลา 5 วินาทีนะ!" : "คอมโบทุก 3 ข้อ ได้เวลาเพิ่ม (มีจำกัด)")}`);
     A.header("⚡ ตอบไวจับเวลา");
     A.every(() => {
       if (over) return; left--;
       const tl = A.byId("tleft"); if (tl) tl.textContent = Math.max(left, 0);
       const tb = A.byId("tbar"); if (tb) tb.style.width = Math.max(0, Math.min(100, left / TIME * 100)) + "%";
-      if (left <= 0) finish();
+      if (left <= 0 || (Date.now() - t0) / 1000 >= HARD_LIMIT) finish();
     }, 1000);
     ask();
   };
