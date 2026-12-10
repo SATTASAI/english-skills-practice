@@ -360,3 +360,8 @@ body:not(:has(.advmap)) .stats.one div b {white-space:normal;text-align:right;ov
 body:not(:has(.advmap)) .profile-card .grow {min-width:0;overflow-wrap:anywhere;}
 body .sheet button > span:first-child:not(.rpg-symbol) {min-height:44px;}
 body .topbar button:focus-visible,body .sheet button:focus-visible {outline:3px solid #ffe29b;outline-offset:2px;}
+
+/* Existing map SVG positioning targets the road; nested icon artwork stays in its medal. */
+.advmap .rpg-symbol svg {position:static;inset:auto;z-index:auto;width:100%;height:100%;}
+.advmap .node .nico .rpg-symbol {vertical-align:middle;}
+body:has(.advmap) .adv-top .menu-btn {min-height:44px;min-width:44px;}
