@@ -9,6 +9,7 @@
     const s = A.byId("slow"); if (s) s.onclick = () => A.speak(text, true);
     if (auto) A.later(() => A.speak(text), 350);
   }
+  const hooks = ctx => [ctx.gate || ((f) => f()), ctx.answer || (() => {})];
   const fb = (ok, msg) => { const f = A.byId("fb"); if (f) { f.className = "feedback " + (ok ? "ok" : "bad"); f.textContent = msg; } };
 
   // ---------- ฟัง ----------
@@ -18,6 +19,7 @@
     const nChoice = isWord ? { easy: 3, medium: 4, hard: 6 }[ctx.diff] : { easy: 3, medium: 4, hard: 4 }[ctx.diff];
     const qs = pick(pool, Math.min(isWord ? 8 : 6, pool.length));
     const extra = isWord ? ctx.allWords : ctx.allSentences;
+    const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;
     const next = () => {
       if (i >= qs.length) return ctx.done(score, qs.length);
@@ -42,8 +44,8 @@
         b.classList.add(ok ? "ok" : "bad");
         if (ok) { score++; A.sfx("ok"); A.floatText("+1", b); fb(true, `${target.en} = ${target.th}`); }
         else { A.sfx("bad"); A.$app.querySelectorAll(".choice")[opts.indexOf(target)].classList.add("ok"); fb(false, `คำตอบคือ ${target.en} (${target.th})`); A.speak(target.en); }
-        A.react(ok);
-        A.later(() => { i++; next(); }, ok ? 1300 : 2300);
+        A.react(ok); ans(ok);
+        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 1300 : 2300);
       });
     };
     next();
@@ -55,6 +57,7 @@
     const qs = pick(pool, Math.min(6, pool.length));
     const th = { easy: [35, 55, 75], medium: [50, 70, 85], hard: [60, 80, 92] }[ctx.diff];
     const starsOf = pct => pct >= th[2] ? 3 : pct >= th[1] ? 2 : pct >= th[0] ? 1 : 0;
+    const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;
     const next = () => {
       if (i >= qs.length) return ctx.done(score, qs.length);
@@ -99,7 +102,7 @@
         best = +b.dataset.self; A.byId("stars").innerHTML = A.starStr(best);
         A.$app.querySelectorAll("[data-self]").forEach(x => x.classList.toggle("sel", x === b));
       });
-      A.byId("nextBtn").onclick = () => { if (rec) rec.abort(); score += best / 3; i++; next(); };
+      A.byId("nextBtn").onclick = () => { if (rec) rec.abort(); score += best / 3; ans(best >= 1); i++; gate(next, i, qs.length); };
     };
     next();
   };
@@ -109,7 +112,9 @@
     const ps = ctx.passage;
     const words = ps.text.split(/\s+/);
     let answered = 0, score = 0;
+    const [, ans] = hooks(ctx);
     A.render(`
+      ${A.stageBar ? A.stageBar() : ""}
       <div class="card pop-in">
         <div class="big-pic cover">${A.img(ps)}</div>
         <h2 class="center">${esc(ps.title)}</h2>
@@ -148,7 +153,7 @@
         if (ok) score++;
         b.classList.add(ok ? "ok" : "bad");
         if (!ok) card.querySelectorAll(".choice")[q.answer].classList.add("ok");
-        A.sfx(ok ? "ok" : "bad"); A.react(ok);
+        A.sfx(ok ? "ok" : "bad"); A.react(ok); ans(ok);
         if (answered === ps.questions.length) {
           const d = A.byId("done");
           d.innerHTML = `<div class="actions"><button class="btn big">ดูผล 🏁</button></div>`;
@@ -166,6 +171,7 @@
     if (pool.length < 6) pool = ctx.allWords.filter(w => /^[a-z]+$/i.test(w.en) && w.en.length <= maxLen);
     const qs = pick(pool, Math.min(8, pool.length));
     const typing = ctx.diff === "hard";
+    const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;
     const next = () => {
       if (i >= qs.length) return ctx.done(score, qs.length);
@@ -191,8 +197,8 @@
         done = true;
         if (ok) { score += wrong === 0 ? 1 : 0.5; A.sfx("ok"); fb(true, `ถูกต้อง! ${item.en}`); }
         else { A.sfx("bad"); fb(false, `คำที่ถูกคือ ${item.en}`); }
-        A.react(ok); A.speak(item.en);
-        A.later(() => { i++; next(); }, ok ? 1300 : 2400);
+        A.react(ok); A.speak(item.en); ans(ok);
+        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 1300 : 2400);
       };
       const wrongTry = reset => {
         wrong++; A.sfx("bad");
@@ -244,6 +250,7 @@
   // ---------- เขียน: เรียงประโยค ----------
   G.order = ctx => {
     const qs = pick(ctx.sentences.filter(s => s.en.split(" ").length >= 2), Math.min(6, ctx.sentences.length));
+    const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;
     const next = () => {
       if (i >= qs.length) return ctx.done(score, qs.length);
@@ -282,8 +289,8 @@
         done = true;
         if (ok) { score += wrong === 0 ? 1 : 0.5; A.sfx("ok"); fb(true, "ถูกต้อง!"); }
         else { A.sfx("bad"); fb(false, `ประโยคที่ถูก: ${item.en}`); }
-        A.react(ok); A.speak(item.en);
-        A.later(() => { i++; next(); }, ok ? 1500 : 2800);
+        A.react(ok); A.speak(item.en); ans(ok);
+        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 1500 : 2800);
       };
       tiles.forEach(t => t.onclick = () => {
         if (done || placed.includes(+t.dataset.i) || placed.length >= parts.length) return;
