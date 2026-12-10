@@ -502,3 +502,8 @@ button, .choice, .tile, .mem, .ws-cell, .node, .balloon { -webkit-user-select: n
 .stage-intro h2 { margin: 2px 0; }
 .stage-intro .stars { font-size: 1.6rem; }
 @media (max-height: 760px) { .stage-intro .muted { margin: 2px 0; } .stage-intro { padding-bottom: 8px; } }
+
+.mic-tip { font-size: .8rem; color: var(--muted); margin: 0 0 4px; }
+.heard { min-height: 1.3em; }
+.btn.mic.rec { animation: micPulse 1s ease-in-out infinite; }
+@keyframes micPulse { 50% { box-shadow: 0 0 0 10px rgba(229,72,77,.25); transform: scale(1.04); } }

@@ -221,24 +221,71 @@
     }
     return prev[n];
   }
-  A.similarity = (target, heard) => {
-    const t = norm(target), h = norm(heard);
-    if (!t || !h) return 0;
-    if (t === h || (` ${h} `).includes(` ${t} `)) return 1;
-    return Math.max(0, 1 - lev(t, h) / Math.max(t.length, h.length));
+  const ratio = (a, b) => (!a || !b) ? 0 : 1 - lev(a, b) / Math.max(a.length, b.length);
+  // คำพ้องเสียงที่ระบบจับเสียงมักพิมพ์ออกมาเป็นอีกคำ
+  const HOMO = {};
+  ["eye i aye", "two to too", "four for fore", "eight ate", "one won", "sun son", "see sea", "bear bare", "pear pair",
+   "flower flour", "write right rite", "hair hare", "no know", "nose knows", "red read", "blue blew", "tea t tee",
+   "ear year here", "be bee b", "you u", "are r", "why y", "sea c", "night knight", "meet meat", "week weak",
+   "cat kat", "dog dogg", "egg eg", "pig big", "bed bad", "ten tan", "six sex sicks", "rain reign", "mail male", "sail sale"]
+    .forEach(g => { const w = g.split(" "); w.forEach(x => { HOMO[x] = w[0]; }); });
+  // รหัสเสียงอย่างง่าย: เทียบ "เสียง" แทนตัวสะกด
+  const phon = w => w.replace(/ph/g, "f").replace(/ck|q|c(?![eiy])/g, "k").replace(/c(?=[eiy])/g, "s").replace(/x/g, "ks")
+    .replace(/z/g, "s").replace(/wh/g, "w").replace(/kn/g, "n").replace(/wr/g, "r").replace(/gh/g, "").replace(/th/g, "t")
+    .replace(/(ee|ea|ie|ey)/g, "i").replace(/(oo|ou|ew|ue)/g, "u").replace(/y$/, "i").replace(/e$/, "").replace(/(.)\1+/g, "$1");
+  const canon = s => norm(s).split(" ").filter(Boolean).map(w => HOMO[w] || w);
+  const wordSim = (a, b) => {
+    if (a === b) return 1;
+    const v = Math.max(ratio(a, b), ratio(phon(a), phon(b)) * 0.95);
+    return phon(a)[0] === phon(b)[0] ? v : v * 0.7; // เสียงต้นคำต่าง (fish/dish) ถือว่าผิดมากกว่า
   };
-  A.listenOnce = (onResult, onEnd) => {
+  A.similarity = (target, heard) => {
+    const T = canon(target), Hd = canon(heard);
+    if (!T.length || !Hd.length) return 0;
+    const t = T.join(" "), h = Hd.join(" ");
+    if (t === h || (` ${h} `).includes(` ${t} `)) return 1;
+    if (T.length === 1) {
+      // คำเดียว: เทียบกับทุกคำ และคำที่ติดกันสองคำ (เช่น "ice cream" → "icecream")
+      let best = 0;
+      Hd.forEach((w, i) => { best = Math.max(best, wordSim(T[0], w), i + 1 < Hd.length ? wordSim(T[0], w + Hd[i + 1]) : 0); });
+      best = Math.max(best, wordSim(T[0], Hd.join("")));
+      return best;
+    }
+    // ประโยค: เทียบทั้งประโยค + สัดส่วนคำที่พูดถูก
+    const whole = Math.max(ratio(t, h), ratio(phon(t.replace(/ /g, "")), phon(h.replace(/ /g, ""))) * 0.95);
+    const hit = T.reduce((a, w) => a + Math.max(...Hd.map(x => wordSim(w, x) >= 0.75 ? 1 : 0)), 0) / T.length;
+    return Math.max(whole, hit);
+  };
+  A.SR_TIPS = {
+    "not-allowed": "อนุญาตไมโครโฟนก่อนนะ (iPhone: ตั้งค่า > Safari > ไมโครโฟน > อนุญาต)",
+    "service-not-allowed": "เปิดการป้อนตามคำบอกก่อนนะ (ตั้งค่า > ทั่วไป > แป้นพิมพ์ > เปิดใช้การป้อนตามคำบอก)",
+    "no-speech": "ยังไม่ได้ยินเสียง พูดให้ดังขึ้น และใกล้ไมค์อีกนิดนะ",
+    "audio-capture": "ไม่พบไมโครโฟน ตรวจว่าไม่มีแอปอื่นใช้ไมค์อยู่",
+    "network": "การจับเสียงต้องใช้อินเทอร์เน็ต ตรวจการเชื่อมต่อแล้วลองใหม่"
+  };
+  // ฟังหนึ่งครั้ง: แสดงคำที่ได้ยินระหว่างพูด หยุดเองเมื่อได้ผลหรือครบเวลา
+  A.listenOnce = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
     const r = new A.SR();
-    r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
-    let got = false;
-    r.onresult = e => { got = true; onResult(Array.from(e.results[0]).map(a => a.transcript)); };
-    r.onerror = e => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") A.toast("กรุณาอนุญาตให้ใช้ไมโครโฟน");
-      else if (e.error === "no-speech") A.toast("ไม่ได้ยินเสียง ลองพูดอีกครั้ง");
-      else if (e.error !== "aborted") A.toast("จับเสียงไม่สำเร็จ ลองใหม่");
+    r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+    let done = false, last = "", errCode = "";
+    const finish = alts => { if (done) return; done = true; onResult(alts.filter(Boolean)); };
+    r.onresult = e => {
+      const res = e.results[e.results.length - 1];
+      const alts = Array.from(res).map(a => a.transcript.trim());
+      last = Array.from(e.results).map(x => x[0].transcript).join(" ").trim() || last;
+      onInterim && onInterim(last);
+      if (res.isFinal) { finish(alts.concat(last)); try { r.stop(); } catch {} }
     };
-    r.onend = () => onEnd(got);
-    try { r.start(); } catch { onEnd(false); }
+    r.onerror = e => { errCode = e.error; };
+    r.onend = () => {
+      clearTimeout(timer);
+      if (!done && last) finish([last]); // Safari บางครั้งไม่ส่งผลสุดท้าย ใช้คำล่าสุดที่ได้ยินแทน
+      if (!done && errCode && errCode !== "aborted") A.toast(A.SR_TIPS[errCode] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
+      else if (!done && !errCode) A.toast(A.SR_TIPS["no-speech"]);
+      onEnd(done, errCode);
+    };
+    const timer = setTimeout(() => { try { r.stop(); } catch {} }, maxMs);
+    try { r.start(); } catch { clearTimeout(timer); onEnd(false, "start"); }
     return r;
   };
 

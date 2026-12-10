@@ -55,14 +55,14 @@
   G.speak = (ctx, mode) => {
     const pool = mode === "sentence" ? ctx.sentences : ctx.words;
     const qs = pick(pool, Math.min(6, pool.length));
-    const th = { easy: [35, 55, 75], medium: [50, 70, 85], hard: [60, 80, 92] }[ctx.diff];
+    const th = { easy: [35, 55, 75], medium: [45, 65, 82], hard: [55, 75, 90] }[ctx.diff];
     const starsOf = pct => pct >= th[2] ? 3 : pct >= th[1] ? 2 : pct >= th[0] ? 1 : 0;
     const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;
     const next = () => {
       if (i >= qs.length) return ctx.done(score, qs.length);
       const item = qs[i];
-      let best = 0, rec = null;
+      let best = 0, rec = null, tries = 0, techFail = false;
       A.render(A.shell(`
         ${!A.SR ? `<div class="warn">เบราว์เซอร์นี้จับเสียงพูดไม่ได้ — ประเมินตนเองด้วยปุ่มดาวด้านล่าง</div>` : ""}
         <div class="card center pop-in">
@@ -75,6 +75,7 @@
             ${A.SR ? `<button class="btn big mic" id="mic">🎤 กดแล้วพูด</button>`
               : [1, 2, 3].map(n => `<button class="btn alt" data-self="${n}">${"⭐".repeat(n)}</button>`).join("")}
           </div>
+          ${A.SR ? `<p class="mic-tip">พูดใกล้ไมค์ ดัง ๆ ชัด ๆ · ระบบหยุดฟังเองเมื่อพูดจบ</p>` : ""}
           <div class="stars" id="stars"></div>
           <div class="heard" id="heard"></div>
           <div class="feedback" id="fb"></div>
@@ -85,24 +86,39 @@
       const mic = A.byId("mic");
       A.onLeave = () => { if (rec) rec.abort(); };
       if (mic) mic.onclick = () => {
-        if (rec) { rec.stop(); return; }
-        A.hush();
-        mic.classList.add("rec"); mic.textContent = "⏺ กำลังฟัง… แตะเพื่อหยุด";
+        if (rec) { try { rec.stop(); } catch {} return; }
+        A.hush(); // หยุดเสียงตัวอย่างก่อน ไม่ให้ไมค์ได้ยินเสียงเครื่อง
+        tries++;
+        mic.classList.add("rec"); mic.textContent = "⏺ กำลังฟัง… พูดได้เลย";
+        A.byId("heard").textContent = "";
+        const words = item.en.split(" ").length;
         rec = A.listenOnce(alts => {
-          const sim = Math.max(...alts.map(a => A.similarity(item.en, a)));
+          const sim = Math.max(0, ...alts.map(a => A.similarity(item.en, a)));
           const st = starsOf(Math.round(sim * 100));
           best = Math.max(best, st);
           A.byId("stars").innerHTML = A.starStr(st);
-          A.byId("heard").textContent = `ได้ยินว่า: "${alts[0]}"`;
-          fb(st >= 2, st === 3 ? "ยอดเยี่ยม! ออกเสียงชัดมาก" : st === 2 ? "ดีมาก! เกือบสมบูรณ์" : st === 1 ? "ใกล้แล้ว ลองอีกครั้ง" : "ลองฟังแล้วพูดใหม่นะ");
+          A.byId("heard").textContent = `ได้ยินว่า: "${alts[0] || ""}"`;
+          fb(st >= 2, st === 3 ? "ยอดเยี่ยม! ออกเสียงชัดมาก" : st === 2 ? "ดีมาก! เกือบสมบูรณ์" : st === 1 ? "ใกล้แล้ว ลองอีกครั้ง" : "ลองฟังตัวอย่างแล้วพูดใหม่นะ");
           A.sfx(st >= 2 ? "ok" : "bad"); A.react(st >= 2);
-        }, () => { rec = null; if (A.byId("mic")) { mic.classList.remove("rec"); mic.textContent = "🎤 พูดอีกครั้ง"; } });
+        }, (gotResult, err) => {
+          rec = null;
+          // ปัญหาจากเครื่อง (ไม่อนุญาตไมค์/ไม่มีเน็ต/ไม่ได้ยินเสียงเลย) ไม่นับเป็นการตอบผิด
+          if (!gotResult && err && err !== "aborted") techFail = true;
+          if (!gotResult && !err) techFail = true;
+          const m = A.byId("mic"); if (m) { m.classList.remove("rec"); m.textContent = "🎤 พูดอีกครั้ง"; }
+        }, { maxMs: words > 1 ? 9000 : 5000, onInterim: t => { const h = A.byId("heard"); if (h) h.textContent = `กำลังได้ยิน: "${t}"`; } });
       };
       A.$app.querySelectorAll("[data-self]").forEach(b => b.onclick = () => {
         best = +b.dataset.self; A.byId("stars").innerHTML = A.starStr(best);
         A.$app.querySelectorAll("[data-self]").forEach(x => x.classList.toggle("sel", x === b));
       });
-      A.byId("nextBtn").onclick = () => { if (rec) rec.abort(); score += best / 3; ans(best >= 1); i++; gate(next, i, qs.length); };
+      A.byId("nextBtn").onclick = () => {
+        if (rec) { try { rec.abort(); } catch {} rec = null; }
+        score += best / 3;
+        // เสียหัวใจเฉพาะเมื่อพูดแล้วได้ 0 ดาว ไม่ใช่เพราะเครื่องจับเสียงไม่ได้
+        if (best >= 1) ans(true); else if (tries && !techFail) ans(false); else if (!tries) ans(false);
+        i++; gate(next, i, qs.length);
+      };
     };
     next();
   };
