@@ -65,7 +65,7 @@ test("สร้างห้อง → นักเรียนเข้าห้
   const csv = await call("GET", `/api/teacher/export?code=${code}&t=${t}`);
   assert.equal(csv.status, 200);
   assert.match(csv.data, /น้องพลอย/);
-  assert.match(csv.data, /10\/12\/2569/);
+  assert.match(csv.data, /\d{1,2}\/\d{1,2}\/25\d\d \d\d:\d\d/); // วันที่แบบไทย พ.ศ.
   const hist = await call("GET", `/api/teacher/export?code=${code}&type=events&t=${t}`);
   assert.match(hist.data, /ไม่ผ่าน/);
 
