@@ -13,13 +13,13 @@
   G.memory = ctx => {
     const pairs = { easy: 4, medium: 6, hard: 8 }[ctx.diff];
     const words = pick(poolOf(ctx, pairs), pairs);
-    const cards = shuffle(words.flatMap((w, id) => [{ id, face: w.pic, pic: true, w }, { id, face: w.en, pic: false, w }]));
+    const cards = shuffle(words.flatMap((w, id) => [{ id, face: A.img(w), pic: true, w }, { id, face: w.en, pic: false, w }]));
     let open = [], matched = 0, moves = 0, lock = false, t0 = Date.now();
     A.render(A.shell(`
       <div class="card center pop-in"><p class="muted">เปิดบัตรจับคู่ <b>ภาพ</b> กับ <b>คำศัพท์</b></p>
         <div class="stat-row"><span>🔁 <b id="moves">0</b> ครั้ง</span><span>⏱️ <b id="clock">0</b> วิ</span><span>✅ <b id="pairs">0</b>/${pairs}</span></div></div>
       <div class="mem-grid ${pairs > 6 ? "g4" : pairs > 4 ? "g4" : "g4"}">
-        ${cards.map((c, k) => `<button class="mem" data-k="${k}"><span class="back">❓</span><span class="front ${c.pic ? "pic" : "txt"}">${esc(c.face)}</span></button>`).join("")}
+        ${cards.map((c, k) => `<button class="mem" data-k="${k}"><span class="back"><i></i></span><span class="front ${c.pic ? "pic" : "txt"}">${c.pic ? c.face : esc(c.face)}</span></button>`).join("")}
       </div>`, { i: 0, n: 1, info: "🧠 จับคู่บัตร" }));
     A.every(() => { const c = A.byId("clock"); if (c) c.textContent = Math.floor((Date.now() - t0) / 1000); }, 1000);
     const els = [...A.$app.querySelectorAll(".mem")];
@@ -65,7 +65,7 @@
           ${opts.map((o, k) => {
             const left = 4 + (k * (92 / count)) + Math.random() * 4;
             return `<button class="balloon" data-k="${k}" style="left:${left}%;background:${colors[(k + r) % colors.length]};animation-duration:${dur + Math.random()}s;animation-delay:${(Math.random() * .8).toFixed(2)}s">
-              <span class="${showText ? "btxt" : "bpic"}">${showText ? esc(o.en) : o.pic}</span></button>`;
+              <span class="${showText ? "btxt" : "bpic"}">${showText ? esc(o.en) : A.img(o)}</span></button>`;
           }).join("")}
         </div>`, { i: r, n: rounds, info: `🎈 รอบ ${r + 1}/${rounds} · คะแนน ${score}` }));
       A.byId("play").onclick = () => A.speak(target.en);
@@ -84,7 +84,7 @@
           if (over) return;
           b.classList.add("popped"); A.sfx("pop");
           if (o === target) { A.floatText("+1", b); end(true, `${target.en} = ${target.th}`); }
-          else { const t = bs[opts.indexOf(target)]; t.classList.add("hint"); end(false, `คำนั้นคือ ${target.en} ${target.pic}`); }
+          else { const t = bs[opts.indexOf(target)]; t.classList.add("hint"); end(false, `คำนั้นคือ ${target.en} (${target.th})`); }
         };
         b.addEventListener("animationend", () => { if (o === target && !over) end(false, `ลอยหนีไปแล้ว! คำคือ ${target.en}`); });
       });
@@ -114,8 +114,8 @@
       const w = pick(pool.filter(p => !items.some(it => it.w === p)), 1)[0]; if (!w) return;
       const el = document.createElement("div");
       el.className = "drop";
-      el.innerHTML = ctx.diff === "hard" ? `<span class="dpic">${w.pic}</span><span class="dth">${esc(w.th)}</span>`
-        : ctx.diff === "medium" ? `<span class="dtxt">${esc(w.en)}</span>` : `<span class="dpic">${w.pic}</span><span class="dtxt">${esc(w.en)}</span>`;
+      el.innerHTML = ctx.diff === "hard" ? `<span class="dpic">${A.img(w)}</span><span class="dth">${esc(w.th)}</span>`
+        : ctx.diff === "medium" ? `<span class="dtxt">${esc(w.en)}</span>` : `<span class="dpic">${A.img(w)}</span><span class="dtxt">${esc(w.en)}</span>`;
       el.style.left = (5 + Math.random() * 60) + "%";
       field.appendChild(el);
       items.push({ w, el, y: -50 });
@@ -169,7 +169,7 @@
       const type = q++ % 2; // 0 = ภาพ→อังกฤษ, 1 = อังกฤษ→ไทย
       A.byId("qbox").innerHTML = `
         <div class="card center pop-in">
-          ${type === 0 ? `<div class="big-pic">${t.pic}</div><p class="muted">คำนี้ภาษาอังกฤษคือ?</p>`
+          ${type === 0 ? `<div class="big-pic">${A.img(t)}</div><p class="muted">คำนี้ภาษาอังกฤษคือ?</p>`
             : `<div class="prompt">${esc(t.en)}</div><p class="muted">แปลว่าอะไร?</p>`}
         </div>
         <div class="choices ${nChoice === 3 ? "one-col" : ""}">
@@ -243,7 +243,7 @@
       <div class="ws-grid" style="grid-template-columns:repeat(${size},1fr)">
         ${grid.flat().map((ch, k) => `<button class="ws-cell" data-k="${k}">${ch}</button>`).join("")}
       </div>
-      <div class="ws-list">${placed.map((p, k) => `<span class="ws-item" data-w="${k}">${p.w.pic} ${ctx.diff === "hard" ? esc(p.w.th) : esc(p.w.en)}</span>`).join("")}</div>
+      <div class="ws-list">${placed.map((p, k) => `<span class="ws-item" data-w="${k}">${A.img(p.w, "mini")} ${ctx.diff === "hard" ? esc(p.w.th) : esc(p.w.en)}</span>`).join("")}</div>
       <div class="actions"><button class="btn alt" id="giveup">🏳️ ยอมแพ้ / ดูผล</button></div>`, { i: 0, n: 1, info: "🔍 หาคำศัพท์" }));
     A.every(() => { const c = A.byId("clock"); if (c) c.textContent = Math.floor((Date.now() - t0) / 1000); }, 1000);
     const cells = [...A.$app.querySelectorAll(".ws-cell")];

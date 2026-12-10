@@ -137,7 +137,7 @@
         <button class="menu-tile t-game pop-in" id="mGame"><span class="ico">🎮</span><b>มินิเกม</b><small>5 เกมฝึกศัพท์</small></button>
         <button class="menu-tile t-badge pop-in" id="mBadge"><span class="ico">🏅</span><b>เหรียญตรา</b><small>${p.badges.length}/${A.BADGES.length} เหรียญ</small></button>
       </div>
-      <div class="actions"><button class="btn alt small" id="switch">👥 เปลี่ยนผู้เล่น</button></div>
+      <div class="actions"><button class="btn alt small" id="switch">👥 เปลี่ยนผู้เล่น</button><button class="btn alt small" id="sndTest">🔈 ทดสอบเสียง</button></div>
       ${A.mascotHTML(greet)}`);
     A.$app.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { p.level = b.dataset.lv; A.save(); home(); });
     A.byId("mMap").onclick = () => map(lastWorld(p));
@@ -145,6 +145,36 @@
     A.byId("mGame").onclick = () => chooser("games");
     A.byId("mBadge").onclick = badges;
     A.byId("switch").onclick = profiles;
+    A.byId("sndTest").onclick = soundTest;
+  }
+
+  // ---------- ทดสอบเสียง ----------
+  function soundTest() {
+    A.header("🔈 ทดสอบเสียง");
+    const tts = window.speechSynthesis;
+    const voices = tts ? tts.getVoices().filter(v => /^en/i.test(v.lang)).length : 0;
+    A.render(`
+      <div class="card pop-in">
+        <p>กดปุ่มด้านล่าง ควรได้ยิน <b>เสียงติ๊ง</b> แล้วตามด้วยเสียงพูด <b>"Hello! Can you hear me?"</b></p>
+        <div class="actions"><button class="btn big" id="run">▶ ทดสอบ</button></div>
+        <div class="stats one">
+          <div><span>เสียงติ๊ง</span><b id="sBeep">-</b></div>
+          <div><span>เสียงอ่าน</span><b id="sTts">-</b></div>
+          <div><span>เสียงภาษาอังกฤษในเครื่อง</span><b>${tts ? voices + " เสียง" : "ไม่รองรับ"}</b></div>
+        </div>
+        <p class="muted small">ถ้าไม่ได้ยินทั้งสองเสียง: กดปุ่มเพิ่มเสียงข้างเครื่องระหว่างทดสอบ, ปิดโหมดเงียบ, และตรวจว่าไม่ได้ต่อหูฟังบลูทูธค้างไว้</p>
+      </div>
+      <div class="actions"><button class="btn alt" id="back">⬅ กลับ</button></div>`);
+    A.byId("run").onclick = () => {
+      const b = A.byId("sBeep"), t = A.byId("sTts");
+      b.textContent = "กำลังเล่น…"; t.textContent = "รอ…";
+      try {
+        const a = new Audio(); A.sfx("win");
+        b.textContent = "สั่งเล่นแล้ว (ได้ยินไหม?)";
+      } catch (e) { b.textContent = "ผิดพลาด"; }
+      setTimeout(() => A.speak("Hello! Can you hear me?", false, msg => { const el = A.byId("sTts"); if (el) el.textContent = msg; }), 600);
+    };
+    A.byId("back").onclick = home;
   }
 
   // ---------- แผนที่ด่าน ----------
@@ -196,13 +226,13 @@
   function stageIntro(diff, i) {
     const s = A.STAGES[i], t = stageTopic(diff, i), st = A.me().stages[sKey(diff, i)] || 0;
     const sent = ["sentence", "order"].includes(s.m || s.g) || s.g === "order";
-    const topicTxt = s.g === "read" ? `เรื่อง: ${stagePassage(diff).title}` : sent ? "หมวด: ประโยค" : `หมวด: ${t.icon} ${t.name}`;
+    const topicTxt = s.g === "read" ? `เรื่อง: ${stagePassage(diff).title}` : sent ? "หมวด: ประโยค" : `หมวด: ${t.name}`;
     A.header(`ด่าน ${i + 1}`);
     A.render(`
       <div class="card center pop-in stage-intro">
         <div class="muted">โลก${A.DIFFS[diff].name} · ด่าน ${i + 1}${s.boss ? " · 👑 ด่านบอส" : ""}</div>
-        <div class="big-pic bob">${s.icon}</div>
-        <h2>${s.name}</h2>
+        <div class="big-pic bob">${s.g === "read" ? A.img(stagePassage(diff)) : sent ? A.img(A.L().sentences[i % A.L().sentences.length]) : A.img(t.cover)}</div>
+        <h2>${s.icon} ${s.name}</h2>
         <p>${topicTxt}</p>
         <div class="stars">${A.starStr(st)}</div>
         <p class="muted small">ได้ 1 ดาวขึ้นไป (50%) เพื่อปลดล็อกด่านถัดไป</p>
@@ -228,8 +258,8 @@
         <div class="seg" id="dseg">${Object.entries(A.DIFFS).map(([k, d]) => `<button data-d="${k}" class="${k === pref.diff ? "on" : ""}">${d.icon} ${d.name}</button>`).join("")}</div>
         <div class="label">หมวดคำศัพท์</div>
         <div class="chips">
-          <button class="chip ${pref.topic ? "" : "on"}" data-t="">🌈 ทุกหมวด</button>
-          ${L.topics.map(t => `<button class="chip ${pref.topic === t.id ? "on" : ""}" data-t="${t.id}">${t.icon} ${t.name}</button>`).join("")}
+          <button class="chip ${pref.topic ? "" : "on"}" data-t="">ทุกหมวด</button>
+          ${L.topics.map(t => `<button class="chip ${pref.topic === t.id ? "on" : ""}" data-t="${t.id}">${A.img(t.cover, "mini")} ${t.name}</button>`).join("")}
         </div>
       </div>
       <div class="act-grid">
@@ -258,7 +288,7 @@
       <div class="list">
         ${list.map(({ ps, idx }) => {
           const b = p.best[`${p.level}:${pref.diff}:read:${idx}`];
-          return `<button class="list-item pop-in" data-idx="${idx}"><span class="ico">${ps.pic}</span>
+          return `<button class="list-item pop-in" data-idx="${idx}"><span class="thumb">${A.img(ps)}</span>
             <span class="grow"><b>${esc(ps.title)}</b><small>${["🟢 ง่าย", "🟡 กลาง", "🔴 ยาก"][ps.d - 1] || ""} · ${ps.questions.length} คำถาม${b != null ? " · ดีที่สุด " + b + "%" : ""}</small></span></button>`;
         }).join("")}
       </div>
