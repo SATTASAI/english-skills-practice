@@ -45,13 +45,13 @@ body:has(.advmap) .adv-top {
 .adv-sub .muted {color:#fff0c8;text-align:right;font-size:.72rem;}
 .advmap {isolation:isolate;margin-top:8px;background:#63884f;border-top:2px solid #d0b16d;border-bottom:2px solid #d0b16d;}
 .advmap .band {
-  background-image:url('../assets/adventure-landscape.svg');
-  background-size:100% 100%; background-repeat:no-repeat;
-  background-position:center; pointer-events:none;
+  background-image:url('../assets/adventure-landscape.webp');
+  background-size:cover; background-repeat:no-repeat;
+  background-position:68% center; pointer-events:none;
 }
 .advmap .b-easy {background-color:#79ad60;}
-.advmap .b-medium {background-color:#ad834b; background-blend-mode:multiply;}
-.advmap .b-hard {background-color:#828eb9;background-blend-mode:multiply;}
+.advmap .b-medium {background-color:#f0c18a; background-blend-mode:multiply; background-position:50% center;}
+.advmap .b-hard {background-color:#b2bbdf;background-blend-mode:multiply; background-position:80% center;}
 .advmap .band::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#16324b22,transparent 12%,transparent 88%,#20362426);}
 .advmap svg {pointer-events:none;z-index:1;}
 .advmap .road {stroke:#e9c68c;stroke-width:32;filter:drop-shadow(0 3px 1px #4c472c88);opacity:1;}
