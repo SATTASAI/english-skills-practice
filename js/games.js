@@ -186,11 +186,15 @@
   G.quiz = ctx => {
     const nChoice = { easy: 3, medium: 4, hard: 4 }[ctx.diff], target = ({ easy: 8, medium: 10, hard: 12 }[ctx.diff]) / (ctx.short ? 2 : 1);
     const TIME = ctx.short ? 30 : 60, pool = poolOf(ctx, 6), nextQ = A.deck(pool);
-    let left = TIME, score = 0, answered = 0, combo = 0, over = false, q = 0;
-    // เวลาโบนัสจากคอมโบมีเพดานรวม และเกมมีเวลาสูงสุดตายตัว เล่นเก่งแค่ไหนเวลาก็หมดแน่นอน
-    const BONUS_CAP = Math.round(TIME * 0.25), HARD_LIMIT = TIME + BONUS_CAP, t0 = Date.now();
-    let bonusUsed = 0;
-    const finish = () => { if (over) return; over = true; A.later(() => ctx.done(score, Math.max(answered, target)), 500); };
+    // เวลาคงที่ไม่มีการเพิ่ม · คอมโบเพิ่ม "คะแนน" แทน: ตอบถูกปกติ +1, คอมโบ 3 ข้อขึ้นไป +2, 6 ข้อขึ้นไป +3
+    let left = TIME, points = 0, correct = 0, answered = 0, combo = 0, bestCombo = 0, over = false, q = 0;
+    const gainOf = c => c >= 6 ? 3 : c >= 3 ? 2 : 1;
+    const finish = () => {
+      if (over) return; over = true;
+      // คะแนนรวม (รวมโบนัสคอมโบ) ใช้คิดดาว เต็มได้ไม่เกินจำนวนข้อเป้าหมาย
+      const total = Math.max(answered, target);
+      A.later(() => ctx.done(Math.min(points, total), total), 500);
+    };
     const ask = () => {
       if (over) return;
       const t = nextQ();
@@ -213,34 +217,34 @@
         b.classList.add(ok ? "ok" : "bad");
         let gained = 0;
         if (ok) {
-          score++; combo++; A.sfx("ok");
-          // ได้เวลาเพิ่มทุก ๆ คอมโบ 3 ข้อ (3, 6, 9…) จนกว่าจะครบเพดานโบนัส
-          if (combo % 3 === 0 && bonusUsed < BONUS_CAP) { gained = Math.min(2, BONUS_CAP - bonusUsed); bonusUsed += gained; left += gained; }
-          A.floatText(combo >= 3 ? `🔥 x${combo}` : "+1", b);
+          combo++; correct++; bestCombo = Math.max(bestCombo, combo);
+          gained = gainOf(combo); points += gained; A.sfx("ok");
+          A.floatText(gained > 1 ? `+${gained} 🔥` : "+1", b);
         }
         else {
           combo = 0; A.sfx("bad");
           A.byId("qbox").querySelectorAll(".choice")[opts.indexOf(t)].classList.add("ok");
           if (ctx.diff === "hard") left = Math.max(0, left - 5);
         }
-        A.react(ok, ok ? (gained ? `คอมโบ ${combo}! +${gained} วิ` : combo >= 3 ? `คอมโบ ${combo}!` : undefined) : `${t.en} = ${t.th}`);
-        A.byId("qsc").textContent = score; A.byId("combo").textContent = combo;
+        A.react(ok, ok ? (combo === 3 ? "คอมโบ 3! คะแนน ×2" : combo === 6 ? "คอมโบ 6! คะแนน ×3" : undefined) : `${t.en} = ${t.th}`);
+        A.byId("qsc").textContent = points; A.byId("combo").textContent = combo;
+        const mult = A.byId("qmult"); if (mult) { mult.textContent = combo >= 3 ? `×${gainOf(combo)}` : ""; }
         A.later(ask, ok ? 280 : 900);
       });
     };
     A.render(`
       <div class="hud">
         <div class="progress timer"><div id="tbar" style="width:100%"></div></div>
-        <div class="stat-row big"><span>⏱️ <b id="tleft">${TIME}</b></span><span>⭐ <b id="qsc">0</b></span><span>🔥 <b id="combo">0</b></span></div>
+        <div class="stat-row big"><span>⏱️ <b id="tleft">${TIME}</b></span><span>⭐ <b id="qsc">0</b></span><span>🔥 <b id="combo">0</b> <b class="qmult" id="qmult"></b></span></div>
       </div>
       <div id="qbox"></div>
-      ${A.mascotHTML(ctx.diff === "hard" ? "ตอบผิดเสียเวลา 5 วินาทีนะ!" : "คอมโบทุก 3 ข้อ ได้เวลาเพิ่ม (มีจำกัด)")}`);
+      ${A.mascotHTML(ctx.diff === "hard" ? "ตอบผิดเสียเวลา 5 วินาที · คอมโบ 3 ข้อ คะแนน ×2" : "ตอบถูกติดกัน 3 ข้อ คะแนน ×2, 6 ข้อ ×3!")}`);
     A.header("⚡ ตอบไวจับเวลา");
     A.every(() => {
       if (over) return; left--;
       const tl = A.byId("tleft"); if (tl) tl.textContent = Math.max(left, 0);
       const tb = A.byId("tbar"); if (tb) tb.style.width = Math.max(0, Math.min(100, left / TIME * 100)) + "%";
-      if (left <= 0 || (Date.now() - t0) / 1000 >= HARD_LIMIT) finish();
+      if (left <= 0) finish();
     }, 1000);
     ask();
   };

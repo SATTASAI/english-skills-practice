@@ -528,3 +528,5 @@ body.fall-lock .mascot-wrap { display: none; }
 .fall-hud { color: #2f2416; background: linear-gradient(#fff6dc, #f0d9a6); border-color: #c9a45c; }
 .fall-hud b { color: #2f2416; }
 .fall-quit { color: #2f2416; background: #fff; border: 1px solid #c9a45c; }
+
+.qmult { color: #e8663d; font-size: .9em; }
