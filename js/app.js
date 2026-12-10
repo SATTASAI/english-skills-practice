@@ -1,546 +1,333 @@
+// หน้าจอ: ผู้เล่น, หน้าแรก, แผนที่ด่าน, ฝึกทักษะ, มินิเกม, เหรียญตรา, สรุปผล
 (() => {
   "use strict";
+  const A = window.App, G = A.games, { esc } = A;
 
-  const C = window.CONTENT;
-  const $app = document.getElementById("app");
-  const $title = document.getElementById("title");
-  const $badge = document.getElementById("badge");
-  const ROUND = 10;
+  // ด่านในแต่ละโลก (ง่าย/กลาง/ยาก) วนครบทุกทักษะและมินิเกม
+  A.STAGES = [
+    { g: "listen", m: "word", icon: "🎧", name: "ฟังคำศัพท์" },
+    { g: "spell", icon: "✍️", name: "สะกดคำ" },
+    { g: "speak", m: "word", icon: "🗣️", name: "พูดคำศัพท์" },
+    { g: "memory", icon: "🧠", name: "จับคู่บัตร" },
+    { g: "listen", m: "sentence", icon: "👂", name: "ฟังประโยค" },
+    { g: "order", icon: "🧩", name: "เรียงประโยค" },
+    { g: "read", icon: "📖", name: "อ่านเรื่อง" },
+    { g: "balloon", icon: "🎈", name: "เป่าลูกโป่ง" },
+    { g: "speak", m: "sentence", icon: "💬", name: "พูดประโยค" },
+    { g: "quiz", icon: "⚡", name: "ตอบไว" },
+    { g: "falling", icon: "🌧️", name: "คำหล่นจากฟ้า" },
+    { g: "wordsearch", icon: "🔍", name: "หาคำศัพท์", boss: true }
+  ];
+  const SKILL_ACTS = [
+    { g: "listen", m: "word", icon: "🎧", name: "ฟังคำศัพท์", desc: "ฟังแล้วแตะภาพ", cls: "listen" },
+    { g: "listen", m: "sentence", icon: "👂", name: "ฟังประโยค", desc: "ฟังแล้วเลือกประโยค", cls: "listen", sent: true },
+    { g: "speak", m: "word", icon: "🗣️", name: "พูดคำศัพท์", desc: "พูดตามแล้วรับดาว", cls: "speak" },
+    { g: "speak", m: "sentence", icon: "💬", name: "พูดประโยค", desc: "อ่านประโยคออกเสียง", cls: "speak", sent: true },
+    { g: "read", icon: "📖", name: "อ่านเรื่อง", desc: "อ่านแล้วตอบคำถาม", cls: "read" },
+    { g: "spell", icon: "✍️", name: "สะกดคำ", desc: "เรียง/พิมพ์ตัวอักษร", cls: "write" },
+    { g: "order", icon: "🧩", name: "เรียงประโยค", desc: "แตะคำเรียงประโยค", cls: "write", sent: true }
+  ];
+  const GAME_ACTS = [
+    { g: "memory", icon: "🧠", name: "จับคู่บัตร", desc: "จำตำแหน่ง จับคู่ภาพกับคำ", cls: "c1" },
+    { g: "balloon", icon: "🎈", name: "เป่าลูกโป่ง", desc: "ฟังแล้วแตะลูกโป่งให้ถูก", cls: "c2" },
+    { g: "falling", icon: "🌧️", name: "คำหล่นจากฟ้า", desc: "พิมพ์ให้ทันก่อนตกถึงพื้น", cls: "c3" },
+    { g: "quiz", icon: "⚡", name: "ตอบไวจับเวลา", desc: "60 วินาที ตอบให้ได้มากที่สุด", cls: "c4" },
+    { g: "wordsearch", icon: "🔍", name: "หาคำศัพท์", desc: "ค้นหาคำที่ซ่อนในตาราง", cls: "c5" }
+  ];
+  const NAMES = Object.fromEntries([...SKILL_ACTS, ...GAME_ACTS].map(a => [a.g + (a.m || ""), a]));
 
-  // ---------- storage ----------
-  const store = {
-    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
-  };
-  let level = store.get("esp-level", "p13");
-  if (!C[level]) level = "p13";
-  const progress = store.get("esp-progress", {});
-  function saveBest(skill, mode, pct) {
-    progress[level] ??= {};
-    const key = skill + ":" + mode;
-    if ((progress[level][key] ?? -1) < pct) progress[level][key] = pct;
-    store.set("esp-progress", progress);
+  let pref = { diff: "easy", topic: "" }; // ตัวเลือกล่าสุดในหน้าฝึก
+
+  // ---------- สร้างบริบทให้เกม ----------
+  function makeCtx({ diff, topic, passage }) {
+    const L = A.L(), n = A.DIFFS[diff].n;
+    const t = L.topics.find(x => x.id === topic);
+    let sentences = L.sentences.filter(s => s.d === n);
+    if (sentences.length < 6) sentences = L.sentences.filter(s => Math.abs(s.d - n) <= 1);
+    return { diff, words: t ? t.words : L.words, allWords: L.words, sentences, allSentences: L.sentences, passage, topicName: t ? t.name : "ทุกหมวด" };
   }
-  function bestOf(skill) {
-    const p = progress[level] || {};
-    const vals = Object.keys(p).filter(k => k.startsWith(skill + ":")).map(k => p[k]);
-    return vals.length ? Math.max(...vals) : null;
-  }
-
-  // ---------- helpers ----------
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const pick = (arr, n) => shuffle(arr).slice(0, n);
-  function render(html) { $app.innerHTML = html; window.scrollTo(0, 0); }
-  function toast(msg) {
-    const t = document.getElementById("toast");
-    t.textContent = msg; t.classList.add("show");
-    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2200);
-  }
-  function setHeader(title) { $title.textContent = title; $badge.textContent = C[level].name; }
-  function bar(i, n) { return `<div class="progress"><div style="width:${(i / n) * 100}%"></div></div>`; }
-  function starsFor(pct) { return pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0; }
-  const starStr = n => "⭐".repeat(n) + "☆".repeat(3 - n);
-
-  // ---------- sound effects ----------
-  let actx;
-  function sfx(ok) {
-    try {
-      actx ??= new (window.AudioContext || window.webkitAudioContext)();
-      const notes = ok ? [660, 880] : [300, 220];
-      notes.forEach((f, i) => {
-        const o = actx.createOscillator(), g = actx.createGain();
-        o.frequency.value = f; o.type = "sine";
-        g.gain.setValueAtTime(0.15, actx.currentTime + i * 0.12);
-        g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + i * 0.12 + 0.2);
-        o.connect(g).connect(actx.destination);
-        o.start(actx.currentTime + i * 0.12); o.stop(actx.currentTime + i * 0.12 + 0.22);
-      });
-    } catch {}
+  function launch(act, opts, after) {
+    const ctx = makeCtx(opts);
+    ctx.done = (score, total) => result({ act, score, total, opts, ...after });
+    A.hush();
+    A.header(`${act.icon} ${act.name}`);
+    G[act.g](ctx, act.m);
   }
 
-  // ---------- text to speech ----------
-  const tts = window.speechSynthesis;
-  let voice = null;
-  function pickVoice() {
-    if (!tts) return;
-    const vs = tts.getVoices().filter(v => /^en[-_]/i.test(v.lang));
-    voice = vs.find(v => /en[-_]US/i.test(v.lang) && /samantha|google|aria|jenny/i.test(v.name))
-      || vs.find(v => /en[-_]US/i.test(v.lang)) || vs[0] || null;
-  }
-  if (tts) { pickVoice(); tts.onvoiceschanged = pickVoice; }
-  function speak(text, slow) {
-    if (!tts) { toast("เครื่องนี้ไม่รองรับการอ่านออกเสียง"); return; }
-    tts.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US"; if (voice) u.voice = voice;
-    u.rate = slow ? 0.55 : 0.85;
-    tts.speak(u);
-  }
-
-  // ---------- speech recognition ----------
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const NUM = ["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
-  function norm(s) {
-    return s.toLowerCase().replace(/[’']/g, "").replace(/\b(\d+)\b/g, (m, d) => NUM[+d] ?? d)
-      .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-  }
-  function lev(a, b) {
-    const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
-    let prev = Array.from({ length: n + 1 }, (_, j) => j);
-    for (let i = 1; i <= m; i++) {
-      const cur = [i];
-      for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      prev = cur;
-    }
-    return prev[n];
-  }
-  function similarity(target, heard) {
-    const t = norm(target), h = norm(heard);
-    if (!t || !h) return 0;
-    if (t === h || (` ${h} `).includes(` ${t} `)) return 1;
-    return Math.max(0, 1 - lev(t, h) / Math.max(t.length, h.length));
-  }
-  function listenOnce(onResult, onEnd) {
-    const r = new SR();
-    r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
-    let got = false;
-    r.onresult = e => { got = true; onResult(Array.from(e.results[0]).map(a => a.transcript)); };
-    r.onerror = e => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("กรุณาอนุญาตให้ใช้ไมโครโฟน");
-      else if (e.error === "no-speech") toast("ไม่ได้ยินเสียง ลองพูดอีกครั้ง");
-      else if (e.error !== "aborted") toast("จับเสียงไม่สำเร็จ ลองใหม่");
-    };
-    r.onend = () => onEnd(got);
-    try { r.start(); } catch { onEnd(false); }
-    return r;
-  }
-
-  // ---------- home ----------
-  const SKILLS = {
-    listen: { th: "ฟัง", en: "Listening", ico: "🎧" },
-    speak: { th: "พูด", en: "Speaking", ico: "🗣️" },
-    read: { th: "อ่าน", en: "Reading", ico: "📖" },
-    write: { th: "เขียน", en: "Writing", ico: "✍️" }
-  };
-
-  function home() {
-    if (tts) tts.cancel();
-    setHeader("ฝึกภาษาอังกฤษ 4 ทักษะ");
-    render(`
-      <h2>เลือกระดับชั้น</h2>
-      <div class="levels">
-        ${Object.keys(C).map(k => `<button class="level-btn ${k === level ? "active" : ""}" data-level="${k}">${esc(C[k].name)}</button>`).join("")}
+  // ---------- ผู้เล่น ----------
+  function profiles() {
+    A.header("เลือกผู้เล่น");
+    const ps = A.db.profiles;
+    A.render(`
+      <div class="hero center pop-in">
+        <div class="mascot big bob">${A.MASCOT}</div>
+        <h2>สวัสดี! ฉันชื่อ${A.mascotName}</h2>
+        <p class="muted">${ps.length ? "ใครจะเล่นวันนี้?" : "มาสร้างตัวละครของเรากันเถอะ"}</p>
       </div>
-      <h2>เลือกทักษะ</h2>
-      <div class="skills">
-        ${Object.entries(SKILLS).map(([k, s]) => {
-          const b = bestOf(k);
-          return `<button class="skill ${k}" data-skill="${k}">
-            <span class="ico">${s.ico}</span>
-            <div class="name">${s.th}</div><div class="en">${s.en}</div>
-            <div class="best">${b === null ? "ยังไม่เล่น" : "ดีที่สุด " + b + "%"}</div>
+      <div class="profile-list">
+        ${ps.map(p => `<div class="profile-card pop-in" data-id="${p.id}">
+          <span class="av big">${p.avatar}</span>
+          <span class="pname">${esc(p.name)}<small>Lv.${A.lvInfo(p.xp).lv} · ${A.levels[p.level].name}</small></span>
+          <button class="del" data-del="${p.id}" aria-label="ลบ">✕</button></div>`).join("")}
+        <button class="profile-card add pop-in" id="add">➕ ผู้เล่นใหม่</button>
+      </div>`);
+    A.$app.querySelectorAll(".profile-card[data-id]").forEach(c => c.onclick = e => {
+      if (e.target.dataset.del) return;
+      A.db.current = c.dataset.id; A.save(); home();
+    });
+    A.$app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+      const p = ps.find(x => x.id === b.dataset.del);
+      if (confirm(`ลบผู้เล่น "${p.name}" และคะแนนทั้งหมด?`)) {
+        A.db.profiles = ps.filter(x => x !== p); if (A.db.current === p.id) A.db.current = null; A.save(); profiles();
+      }
+    });
+    A.byId("add").onclick = createProfile;
+    if (!ps.length) createProfile();
+  }
+
+  function createProfile() {
+    A.header("สร้างผู้เล่น");
+    let av = A.AVATARS[0], lv = "p13";
+    A.render(`
+      <div class="card pop-in">
+        <h2>ชื่อของฉัน</h2>
+        <input class="type-input left" id="name" maxlength="20" placeholder="พิมพ์ชื่อเล่น">
+        <h2>เลือกตัวละคร</h2>
+        <div class="avatar-grid">${A.AVATARS.map((a, k) => `<button class="avatar ${k ? "" : "sel"}" data-a="${a}">${a}</button>`).join("")}</div>
+        <h2>ระดับชั้น</h2>
+        <div class="seg" id="lvseg">${Object.values(A.levels).map(L => `<button data-lv="${L.key}" class="${L.key === lv ? "on" : ""}">${L.name}</button>`).join("")}</div>
+      </div>
+      <div class="actions"><button class="btn big" id="go">เริ่มผจญภัย 🚀</button></div>
+      ${A.db.profiles.length ? `<div class="actions"><button class="btn alt" id="back">⬅ กลับ</button></div>` : ""}`);
+    A.$app.querySelectorAll(".avatar").forEach(b => b.onclick = () => {
+      av = b.dataset.a; A.$app.querySelectorAll(".avatar").forEach(x => x.classList.toggle("sel", x === b)); A.sfx("pop");
+    });
+    A.$app.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => {
+      lv = b.dataset.lv; A.$app.querySelectorAll("[data-lv]").forEach(x => x.classList.toggle("on", x === b));
+    });
+    A.byId("go").onclick = () => {
+      const name = A.byId("name").value.trim();
+      if (!name) { A.toast("พิมพ์ชื่อก่อนนะ"); A.byId("name").focus(); return; }
+      A.newProfile(name, av).level = lv; A.save(); A.sfx("win"); home();
+    };
+    const back = A.byId("back"); if (back) back.onclick = profiles;
+  }
+
+  // ---------- หน้าแรก ----------
+  function home() {
+    const p = A.me(); if (!p) return profiles();
+    A.hush(); A.header("English 4 Skills");
+    const lv = A.lvInfo(p.xp);
+    const greet = A.pick([`สวัสดี ${p.name}! วันนี้ฝึกอะไรดี?`, "Hello! Let's learn English!", "เล่นวันละนิด เก่งขึ้นทุกวัน!", "ผจญภัยในแผนที่ต่อกันเลย!"], 1)[0];
+    A.render(`
+      <div class="hero-card pop-in">
+        <div class="hero-row">
+          <span class="av huge">${p.avatar}</span>
+          <div class="grow">
+            <div class="pname">${esc(p.name)}</div>
+            <div class="muted small">เลเวล ${lv.lv} · ⭐ ${A.totalStars(p)} · 🏅 ${p.badges.length}</div>
+            <div class="xpbar"><div style="width:${lv.cur / lv.need * 100}%"></div><span>${lv.cur}/${lv.need} XP</span></div>
+          </div>
+        </div>
+        <div class="seg small" id="lvseg">${Object.values(A.levels).map(L => `<button data-lv="${L.key}" class="${L.key === p.level ? "on" : ""}">${L.name}</button>`).join("")}</div>
+      </div>
+      <div class="menu-grid">
+        <button class="menu-tile t-map pop-in" id="mMap"><span class="ico">🗺️</span><b>ผจญภัย</b><small>เดินทางผ่านด่าน</small></button>
+        <button class="menu-tile t-skill pop-in" id="mSkill"><span class="ico">🎯</span><b>ฝึก 4 ทักษะ</b><small>ฟัง พูด อ่าน เขียน</small></button>
+        <button class="menu-tile t-game pop-in" id="mGame"><span class="ico">🎮</span><b>มินิเกม</b><small>5 เกมฝึกศัพท์</small></button>
+        <button class="menu-tile t-badge pop-in" id="mBadge"><span class="ico">🏅</span><b>เหรียญตรา</b><small>${p.badges.length}/${A.BADGES.length} เหรียญ</small></button>
+      </div>
+      <div class="actions"><button class="btn alt small" id="switch">👥 เปลี่ยนผู้เล่น</button></div>
+      ${A.mascotHTML(greet)}`);
+    A.$app.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { p.level = b.dataset.lv; A.save(); home(); });
+    A.byId("mMap").onclick = () => map(lastWorld(p));
+    A.byId("mSkill").onclick = () => chooser("skills");
+    A.byId("mGame").onclick = () => chooser("games");
+    A.byId("mBadge").onclick = badges;
+    A.byId("switch").onclick = profiles;
+  }
+
+  // ---------- แผนที่ด่าน ----------
+  const sKey = (diff, i) => `${A.me().level}:${diff}:${i}`;
+  const worldOpen = diff => diff === "easy" || (A.me().stages[sKey(diff === "medium" ? "easy" : "medium", A.STAGES.length - 1)] || 0) >= 1;
+  const stageOpen = (diff, i) => worldOpen(diff) && (i === 0 || (A.me().stages[sKey(diff, i - 1)] || 0) >= 1);
+  const lastWorld = () => worldOpen("hard") ? "hard" : worldOpen("medium") ? "medium" : "easy";
+  const stageTopic = (diff, i) => { const T = A.L().topics; return T[(i + A.DIFFS[diff].n * 3) % T.length]; };
+  const stagePassage = diff => { const ps = A.L().passages, n = A.DIFFS[diff].n; return ps.filter(x => x.d === n)[0] || ps[0]; };
+
+  function map(diff) {
+    const p = A.me();
+    A.header("🗺️ แผนที่ผจญภัย");
+    const n = A.STAGES.length, gap = 92, H = n * gap + 60;
+    const pts = A.STAGES.map((_, i) => ({ x: 50 + Math.sin(i * 1.15) * 30, y: H - 50 - i * gap }));
+    const path = pts.map((q, i) => `${i ? "L" : "M"}${q.x} ${q.y}`).join(" ");
+    const cur = A.STAGES.findIndex((_, i) => stageOpen(diff, i) && !(p.stages[sKey(diff, i)] >= 1));
+    A.render(`
+      <div class="seg worlds">
+        ${Object.entries(A.DIFFS).map(([k, d]) => `<button data-w="${k}" class="${k === diff ? "on" : ""} ${worldOpen(k) ? "" : "locked"}">${worldOpen(k) ? d.icon : "🔒"} โลก${d.name}</button>`).join("")}
+      </div>
+      <div class="map w-${diff}" style="height:${H}px">
+        <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none"><path d="${path}" /></svg>
+        <div class="map-deco" style="top:${H - 30}px">🏁 เริ่ม</div>
+        <div class="map-deco" style="top:10px">🏰</div>
+        ${A.STAGES.map((s, i) => {
+          const open = stageOpen(diff, i), st = p.stages[sKey(diff, i)] || 0;
+          return `<button class="node ${open ? "" : "locked"} ${i === cur ? "current" : ""} ${s.boss ? "boss" : ""}" data-i="${i}" style="left:${pts[i].x}%;top:${pts[i].y}px">
+            <span class="nico">${open ? s.icon : "🔒"}</span>
+            <span class="nnum">${i + 1}</span>
+            <span class="nstars">${open ? "⭐".repeat(st) + "☆".repeat(3 - st) : ""}</span>
+            ${i === cur ? `<span class="me-pin">${p.avatar}</span>` : ""}
           </button>`;
         }).join("")}
+      </div>`);
+    A.$app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => {
+      if (!worldOpen(b.dataset.w)) { A.toast("ผ่านด่านสุดท้ายของโลกก่อนหน้าก่อนนะ"); return; }
+      map(b.dataset.w);
+    });
+    A.$app.querySelectorAll(".node").forEach(b => b.onclick = () => {
+      const i = +b.dataset.i;
+      if (!stageOpen(diff, i)) { A.toast("ผ่านด่านก่อนหน้าก่อน (อย่างน้อย 1 ดาว)"); A.sfx("bad"); return; }
+      stageIntro(diff, i);
+    });
+    const c = A.$app.querySelector(".node.current") || A.$app.querySelector(".node");
+    if (c) setTimeout(() => c.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+  }
+
+  function stageIntro(diff, i) {
+    const s = A.STAGES[i], t = stageTopic(diff, i), st = A.me().stages[sKey(diff, i)] || 0;
+    const sent = ["sentence", "order"].includes(s.m || s.g) || s.g === "order";
+    const topicTxt = s.g === "read" ? `เรื่อง: ${stagePassage(diff).title}` : sent ? "หมวด: ประโยค" : `หมวด: ${t.icon} ${t.name}`;
+    A.header(`ด่าน ${i + 1}`);
+    A.render(`
+      <div class="card center pop-in stage-intro">
+        <div class="muted">โลก${A.DIFFS[diff].name} · ด่าน ${i + 1}${s.boss ? " · 👑 ด่านบอส" : ""}</div>
+        <div class="big-pic bob">${s.icon}</div>
+        <h2>${s.name}</h2>
+        <p>${topicTxt}</p>
+        <div class="stars">${A.starStr(st)}</div>
+        <p class="muted small">ได้ 1 ดาวขึ้นไป (50%) เพื่อปลดล็อกด่านถัดไป</p>
       </div>
-      ${!SR ? `<p class="footer-note">ทักษะการพูดต้องใช้ Chrome หรือ Safari จึงจะให้คะแนนอัตโนมัติได้</p>` : ""}
-      <p class="footer-note"><button class="reset" id="resetBtn">ล้างคะแนนในเครื่องนี้</button></p>
-    `);
-    $app.querySelectorAll("[data-level]").forEach(b => b.onclick = () => { level = b.dataset.level; store.set("esp-level", level); home(); });
-    $app.querySelectorAll("[data-skill]").forEach(b => b.onclick = () => menu(b.dataset.skill));
-    document.getElementById("resetBtn").onclick = () => {
-      if (confirm("ล้างคะแนนทั้งหมดในเครื่องนี้?")) { for (const k in progress) delete progress[k]; store.set("esp-progress", progress); home(); }
+      <div class="actions"><button class="btn big" id="go">เริ่มเลย! ▶</button><button class="btn alt" id="back">⬅ แผนที่</button></div>
+      ${A.mascotHTML(A.pick(["สู้ ๆ นะ!", "เราทำได้!", "ตั้งใจฟังนะ", "Let's go!"], 1)[0])}`);
+    A.byId("back").onclick = () => map(diff);
+    A.byId("go").onclick = () => {
+      const act = { ...s, name: s.name };
+      launch(act, { diff, topic: t.id, passage: stagePassage(diff) }, { stage: { diff, i } });
     };
   }
 
-  function menu(skill) {
-    const s = SKILLS[skill], L = C[level];
-    setHeader(`${s.ico} ${s.th} (${s.en})`);
-    const p = progress[level] || {};
-    const best = mode => p[skill + ":" + mode] != null ? ` · ดีที่สุด ${p[skill + ":" + mode]}%` : "";
-    let items = [];
-    if (skill === "listen") items = [
-      ["word", "ฟังคำศัพท์แล้วเลือกภาพ", "ฟังเสียงแล้วแตะภาพที่ถูกต้อง"],
-      ["sentence", "ฟังประโยคแล้วเลือกข้อความ", "ฟังเสียงแล้วเลือกประโยคที่ได้ยิน"]
-    ];
-    if (skill === "speak") items = [
-      ["word", "พูดคำศัพท์", "ฟังตัวอย่าง แล้วกดไมค์พูดตาม"],
-      ["sentence", "พูดประโยค", "อ่านประโยคออกเสียงให้ชัด"]
-    ];
-    if (skill === "write") items = [
-      ["spell", "สะกดคำ", level === "p13" ? "เรียงตัวอักษรให้เป็นคำ" : "พิมพ์คำศัพท์ให้ถูกต้อง"],
-      ["order", "เรียงประโยค", "แตะคำเรียงให้เป็นประโยค"]
-    ];
-    if (skill === "read") items = L.passages.map((ps, i) => [String(i), `${ps.pic} ${ps.title}`, `${ps.questions.length} คำถาม`]);
-    render(`
-      <div class="submenu">
-        ${items.map(([m, t, d]) => `<button data-mode="${m}">${esc(t)}<small>${esc(d)}${best(m)}</small></button>`).join("")}
+  // ---------- หน้าเลือกกิจกรรม (ฝึกทักษะ / มินิเกม) ----------
+  function chooser(kind) {
+    const p = A.me(), L = A.L();
+    const acts = kind === "skills" ? SKILL_ACTS : GAME_ACTS;
+    A.header(kind === "skills" ? "🎯 ฝึก 4 ทักษะ" : "🎮 มินิเกม");
+    const bestKey = a => `${p.level}:${pref.diff}:${a.g}:${a.m || ""}`;
+    A.render(`
+      <div class="card slim">
+        <div class="label">ระดับความยาก</div>
+        <div class="seg" id="dseg">${Object.entries(A.DIFFS).map(([k, d]) => `<button data-d="${k}" class="${k === pref.diff ? "on" : ""}">${d.icon} ${d.name}</button>`).join("")}</div>
+        <div class="label">หมวดคำศัพท์</div>
+        <div class="chips">
+          <button class="chip ${pref.topic ? "" : "on"}" data-t="">🌈 ทุกหมวด</button>
+          ${L.topics.map(t => `<button class="chip ${pref.topic === t.id ? "on" : ""}" data-t="${t.id}">${t.icon} ${t.name}</button>`).join("")}
+        </div>
       </div>
-      <div class="actions"><button class="btn alt" id="back">⬅ กลับ</button></div>
-    `);
-    $app.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => start(skill, b.dataset.mode));
-    document.getElementById("back").onclick = home;
+      <div class="act-grid">
+        ${acts.map((a, k) => {
+          const b = p.best[bestKey(a)];
+          return `<button class="act ${a.cls} pop-in" style="animation-delay:${k * 50}ms" data-k="${k}">
+            <span class="ico">${a.icon}</span><b>${a.name}</b><small>${a.desc}</small>
+            <span class="best">${b == null ? "ยังไม่เล่น" : "ดีที่สุด " + b + "%"}</span>
+            ${a.sent || a.g === "read" ? `<span class="tag">ไม่ใช้หมวด</span>` : ""}</button>`;
+        }).join("")}
+      </div>`);
+    A.$app.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { pref.diff = b.dataset.d; chooser(kind); });
+    A.$app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { pref.topic = b.dataset.t; chooser(kind); });
+    A.$app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+      const a = acts[+b.dataset.k];
+      if (a.g === "read") return passages(kind);
+      launch(a, { diff: pref.diff, topic: pref.topic }, { back: () => chooser(kind) });
+    });
   }
 
-  function start(skill, mode) {
-    ({ listen: listenGame, speak: speakGame, read: readGame, write: writeGame })[skill](mode);
+  function passages(kind) {
+    const p = A.me(), L = A.L(), n = A.DIFFS[pref.diff].n;
+    A.header("📖 เลือกเรื่องอ่าน");
+    const list = L.passages.map((ps, idx) => ({ ps, idx })).sort((a, b) => Math.abs(a.ps.d - n) - Math.abs(b.ps.d - n));
+    A.render(`
+      <div class="list">
+        ${list.map(({ ps, idx }) => {
+          const b = p.best[`${p.level}:${pref.diff}:read:${idx}`];
+          return `<button class="list-item pop-in" data-idx="${idx}"><span class="ico">${ps.pic}</span>
+            <span class="grow"><b>${esc(ps.title)}</b><small>${["🟢 ง่าย", "🟡 กลาง", "🔴 ยาก"][ps.d - 1] || ""} · ${ps.questions.length} คำถาม${b != null ? " · ดีที่สุด " + b + "%" : ""}</small></span></button>`;
+        }).join("")}
+      </div>
+      <div class="actions"><button class="btn alt" id="back">⬅ กลับ</button></div>`);
+    A.$app.querySelectorAll("[data-idx]").forEach(b => b.onclick = () => {
+      const idx = +b.dataset.idx;
+      launch({ g: "read", m: String(idx), icon: "📖", name: "อ่านเรื่อง" }, { diff: pref.diff, passage: L.passages[idx] }, { back: () => passages(kind) });
+    });
+    A.byId("back").onclick = () => chooser(kind);
   }
 
-  function result(skill, mode, score, total, again) {
-    const pct = Math.round((score / total) * 100);
-    saveBest(skill, mode, pct);
-    const st = starsFor(pct);
-    sfx(st >= 2);
-    render(`
-      <div class="card result center">
-        <div class="big-pic">${st === 3 ? "🏆" : st === 2 ? "🎉" : st === 1 ? "👍" : "💪"}</div>
-        <div class="stars">${starStr(st)}</div>
+  // ---------- เหรียญตรา ----------
+  function badges() {
+    const p = A.me();
+    A.header("🏅 เหรียญตรา");
+    const plays = p.plays;
+    A.render(`
+      <div class="badge-grid">
+        ${A.BADGES.map(b => {
+          const got = p.badges.includes(b.id);
+          return `<div class="badge-card ${got ? "got pop-in" : ""}"><span class="bico">${got ? b.icon : "🔒"}</span><b>${b.name}</b><small>${b.desc}</small></div>`;
+        }).join("")}
+      </div>
+      <div class="card">
+        <h2>สถิติการเล่น</h2>
+        <div class="stats">
+          ${[...SKILL_ACTS.filter((a, i, arr) => arr.findIndex(x => x.g === a.g) === i), ...GAME_ACTS].map(a => `<div><span>${a.icon} ${a.g === "listen" ? "ฟัง" : a.g === "speak" ? "พูด" : a.name}</span><b>${plays[a.g] || 0} ครั้ง</b></div>`).join("")}
+        </div>
+      </div>`);
+  }
+
+  // ---------- สรุปผล ----------
+  function result({ act, score, total, opts, stage, back }) {
+    const kind = act.g;
+    const res = A.record({
+      kind, diff: opts.diff, score, total,
+      key: `${A.me().level}:${opts.diff}:${act.g}:${act.m || ""}`,
+      stageKey: stage ? sKey(stage.diff, stage.i) : null
+    });
+    const p = A.me(), lv = A.lvInfo(p.xp);
+    const msg = ["ไม่เป็นไร ลองใหม่อีกครั้งนะ 💪", "ดีแล้ว! ฝึกอีกนิดนะ", "ดีมาก! เก่งขึ้นเยอะเลย", "สุดยอด! เก่งที่สุด!"][res.stars];
+    A.header("สรุปผล");
+    const hasNext = stage && res.stars >= 1 && stage.i + 1 < A.STAGES.length;
+    const nextWorld = stage && res.stars >= 1 && stage.i + 1 === A.STAGES.length && stage.diff !== "hard";
+    A.render(`
+      <div class="card center result pop-in">
+        <div class="mascot big ${res.stars >= 2 ? "cheer-loop" : "bob"}">${A.MASCOT}</div>
+        <div class="stars big-stars">${[0, 1, 2].map(k => `<span class="st ${k < res.stars ? "on" : ""}" style="animation-delay:${0.3 + k * 0.25}s">⭐</span>`).join("")}</div>
         <div class="score">${Math.round(score * 10) / 10} / ${total}</div>
-        <p>${st === 3 ? "เก่งมาก!" : st === 2 ? "ดีมาก!" : st === 1 ? "ดีแล้ว ฝึกต่ออีกนิด" : "ไม่เป็นไร ลองใหม่อีกครั้งนะ"} (${pct}%)</p>
+        <p>${msg} (${res.pct}%)</p>
+        <div class="xp-gain">+${res.xp} XP</div>
+        <div class="xpbar"><div style="width:${lv.cur / lv.need * 100}%"></div><span>Lv.${lv.lv} · ${lv.cur}/${lv.need}</span></div>
+        ${res.levelUp ? `<div class="levelup">🎉 เลเวลอัป! ตอนนี้เลเวล ${res.levelUp}</div>` : ""}
+        ${res.newBadges.map(b => `<div class="new-badge">${b.icon} ได้เหรียญใหม่: <b>${b.name}</b></div>`).join("")}
+        ${nextWorld ? `<div class="levelup">🔓 ปลดล็อกโลก${A.DIFFS[stage.diff === "easy" ? "medium" : "hard"].name}แล้ว!</div>` : ""}
       </div>
       <div class="actions">
-        <button class="btn" id="again">🔁 เล่นอีกครั้ง</button>
-        <button class="btn alt" id="toMenu">📋 เลือกบทอื่น</button>
-      </div>
-    `);
-    document.getElementById("again").onclick = again;
-    document.getElementById("toMenu").onclick = () => menu(skill);
+        ${hasNext ? `<button class="btn big" id="next">ด่านถัดไป ➡</button>` : ""}
+        <button class="btn ${hasNext ? "alt" : ""}" id="again">🔁 เล่นอีกครั้ง</button>
+        <button class="btn alt" id="back">${stage ? "🗺️ แผนที่" : "📋 เลือกกิจกรรม"}</button>
+      </div>`);
+    A.sfx(res.stars >= 2 ? "win" : res.stars ? "ok" : "bad");
+    if (res.stars >= 2 || res.levelUp || res.newBadges.length) A.confetti();
+    A.byId("again").onclick = () => launch(act, opts, { stage, back });
+    A.byId("back").onclick = () => stage ? map(stage.diff) : (back ? back() : home());
+    const nx = A.byId("next"); if (nx) nx.onclick = () => stageIntro(stage.diff, stage.i + 1);
   }
 
-  // ---------- LISTENING ----------
-  function listenGame(mode) {
-    const L = C[level];
-    const pool = mode === "word" ? L.words : L.sentences;
-    const qs = pick(pool, Math.min(ROUND, pool.length));
-    let i = 0, score = 0;
-    setHeader("🎧 ฟัง (Listening)");
-
-    function next() {
-      if (i >= qs.length) return result("listen", mode, score, qs.length, () => listenGame(mode));
-      const target = qs[i];
-      const others = pick(pool.filter(x => x !== target && x.pic !== target.pic), 3);
-      const opts = shuffle([target, ...others]);
-      const isWord = mode === "word";
-      render(`
-        ${bar(i, qs.length)}
-        <div class="card center">
-          <p class="muted">ข้อ ${i + 1}/${qs.length} — ${isWord ? "ฟังแล้วแตะภาพที่ถูกต้อง" : "ฟังแล้วเลือกประโยคที่ได้ยิน"}</p>
-          <div class="play-row">
-            <button class="btn big" id="play">🔊 ฟัง</button>
-            <button class="btn alt" id="slow">🐢 ช้า</button>
-          </div>
-          <div class="feedback" id="fb"></div>
-        </div>
-        <div class="choices ${isWord ? "" : "one-col"}">
-          ${opts.map((o, k) => `<button class="choice ${isWord ? "pic" : ""}" data-k="${k}">${isWord ? o.pic : esc(o.en)}</button>`).join("")}
-        </div>
-      `);
-      const play = () => speak(target.en), slow = () => speak(target.en, true);
-      document.getElementById("play").onclick = play;
-      document.getElementById("slow").onclick = slow;
-      setTimeout(play, 300);
-      let done = false;
-      $app.querySelectorAll(".choice").forEach(b => b.onclick = () => {
-        if (done) return;
-        const o = opts[+b.dataset.k], fb = document.getElementById("fb");
-        if (o === target) {
-          done = true; b.classList.add("ok"); sfx(true); score++;
-          fb.className = "feedback ok"; fb.textContent = `ถูกต้อง! ${target.en} = ${target.th}`;
-          setTimeout(() => { i++; next(); }, 1400);
-        } else {
-          done = true; b.classList.add("bad"); sfx(false);
-          $app.querySelectorAll(".choice")[opts.indexOf(target)].classList.add("ok");
-          fb.className = "feedback bad"; fb.textContent = `คำตอบคือ ${target.en} (${target.th})`;
-          speak(target.en);
-          setTimeout(() => { i++; next(); }, 2200);
-        }
-      });
-    }
-    next();
-  }
-
-  // ---------- SPEAKING ----------
-  function speakGame(mode) {
-    const L = C[level];
-    const pool = mode === "word" ? L.words : L.sentences;
-    const qs = pick(pool, Math.min(8, pool.length));
-    let i = 0, score = 0;
-    setHeader("🗣️ พูด (Speaking)");
-
-    function next() {
-      if (i >= qs.length) return result("speak", mode, score, qs.length, () => speakGame(mode));
-      const item = qs[i];
-      let best = 0, rec = null;
-      render(`
-        ${bar(i, qs.length)}
-        ${!SR ? `<div class="warn">เบราว์เซอร์นี้จับเสียงพูดไม่ได้ (ใช้ Chrome หรือ Safari) — ให้ครูหรือนักเรียนประเมินตนเองด้วยปุ่มดาวด้านล่าง</div>` : ""}
-        <div class="card center">
-          <p class="muted">ข้อ ${i + 1}/${qs.length} — ฟังตัวอย่าง แล้วพูดตาม</p>
-          <div class="big-pic">${item.pic}</div>
-          <div class="prompt">${esc(item.en)}</div>
-          <div class="th">${esc(item.th)}</div>
-          <div class="play-row">
-            <button class="btn alt" id="play">🔊 ฟัง</button>
-            <button class="btn alt" id="slow">🐢 ช้า</button>
-          </div>
-          <div class="play-row">
-            ${SR ? `<button class="btn big mic" id="mic">🎤 กดแล้วพูด</button>`
-              : `<button class="btn alt" data-self="1">⭐</button><button class="btn alt" data-self="2">⭐⭐</button><button class="btn alt" data-self="3">⭐⭐⭐</button>`}
-          </div>
-          <div class="stars" id="stars"></div>
-          <div class="heard" id="heard"></div>
-          <div class="feedback" id="fb"></div>
-        </div>
-        <div class="actions"><button class="btn" id="nextBtn">${i + 1 < qs.length ? "ข้อต่อไป ➡" : "ดูผล 🏁"}</button></div>
-      `);
-      const $stars = document.getElementById("stars"), $heard = document.getElementById("heard"), $fb = document.getElementById("fb");
-      document.getElementById("play").onclick = () => speak(item.en);
-      document.getElementById("slow").onclick = () => speak(item.en, true);
-      setTimeout(() => speak(item.en), 300);
-      const showStars = n => { $stars.textContent = starStr(n); };
-      const mic = document.getElementById("mic");
-      if (mic) mic.onclick = () => {
-        if (rec) { rec.stop(); return; }
-        if (tts) tts.cancel();
-        mic.classList.add("rec"); mic.textContent = "⏺ กำลังฟัง… (แตะเพื่อหยุด)";
-        rec = listenOnce(alts => {
-          const sim = Math.max(...alts.map(a => similarity(item.en, a)));
-          const st = starsFor(Math.round(sim * 100));
-          best = Math.max(best, st);
-          showStars(st);
-          $heard.textContent = `ได้ยินว่า: "${alts[0]}"`;
-          $fb.className = "feedback " + (st >= 2 ? "ok" : "bad");
-          $fb.textContent = st === 3 ? "ยอดเยี่ยม! ออกเสียงชัดมาก" : st === 2 ? "ดีมาก! เกือบสมบูรณ์" : st === 1 ? "ใกล้แล้ว ลองฟังแล้วพูดอีกครั้ง" : "ลองฟังตัวอย่างแล้วพูดใหม่นะ";
-          sfx(st >= 2);
-        }, () => {
-          rec = null; mic.classList.remove("rec"); mic.textContent = "🎤 พูดอีกครั้ง";
-        });
-      };
-      $app.querySelectorAll("[data-self]").forEach(b => b.onclick = () => {
-        best = +b.dataset.self; showStars(best);
-        $app.querySelectorAll("[data-self]").forEach(x => x.classList.toggle("ok", x === b));
-      });
-      document.getElementById("nextBtn").onclick = () => {
-        if (rec) rec.abort();
-        score += best / 3; i++; next();
-      };
-    }
-    next();
-  }
-
-  // ---------- READING ----------
-  function readGame(mode) {
-    const ps = C[level].passages[+mode];
-    setHeader("📖 อ่าน (Reading)");
-    const words = ps.text.split(/\s+/);
-    let answered = 0, score = 0;
-    render(`
-      <div class="card">
-        <div class="big-pic">${ps.pic}</div>
-        <h2 class="center">${esc(ps.title)}</h2>
-        <div class="passage">${words.map(w => `<span class="w" data-w="${esc(w.replace(/[^A-Za-z']/g, ""))}">${esc(w)}</span>`).join(" ")}</div>
-        <p class="muted" style="font-size:.9rem">แตะคำเพื่อฟังเสียง</p>
-        <div class="play-row">
-          <button class="btn alt" id="readAll">🔊 ฟังทั้งเรื่อง</button>
-          <button class="btn alt" id="toggleTh">🇹🇭 ดูคำแปล</button>
-        </div>
-        <p class="th toggle-th" id="thText" hidden>${esc(ps.th)}</p>
-      </div>
-      ${ps.questions.map((q, qi) => `
-        <div class="card" data-q="${qi}">
-          <div style="font-weight:700;font-size:1.15rem">${qi + 1}. ${esc(q.q)}</div>
-          <div class="muted">${esc(q.th)}</div>
-          <div class="choices one-col" style="margin-top:10px">
-            ${q.choices.map((c, ci) => `<button class="choice" data-c="${ci}">${esc(c)}</button>`).join("")}
-          </div>
-        </div>`).join("")}
-      <div id="done"></div>
-    `);
-    $app.querySelectorAll(".w").forEach(s => s.onclick = () => {
-      if (!s.dataset.w) return;
-      $app.querySelectorAll(".w.hl").forEach(x => x.classList.remove("hl"));
-      s.classList.add("hl"); speak(s.dataset.w);
-    });
-    document.getElementById("readAll").onclick = () => speak(ps.text);
-    document.getElementById("toggleTh").onclick = () => { const t = document.getElementById("thText"); t.hidden = !t.hidden; };
-    $app.querySelectorAll("[data-q]").forEach(card => {
-      const q = ps.questions[+card.dataset.q];
-      let locked = false;
-      card.querySelectorAll(".choice").forEach(b => b.onclick = () => {
-        if (locked) return; locked = true; answered++;
-        const ok = +b.dataset.c === q.answer;
-        if (ok) score++;
-        b.classList.add(ok ? "ok" : "bad");
-        if (!ok) card.querySelectorAll(".choice")[q.answer].classList.add("ok");
-        sfx(ok);
-        if (answered === ps.questions.length) {
-          const d = document.getElementById("done");
-          d.innerHTML = `<div class="actions"><button class="btn big">ดูผล 🏁</button></div>`;
-          d.querySelector("button").onclick = () => result("read", mode, score, ps.questions.length, () => readGame(mode));
-          d.scrollIntoView({ behavior: "smooth" });
-        }
-      });
-    });
-  }
-
-  // ---------- WRITING ----------
-  function writeGame(mode) {
-    setHeader("✍️ เขียน (Writing)");
-    if (mode === "spell") return spellGame();
-    return orderGame();
-  }
-
-  function spellGame() {
-    const L = C[level];
-    const pool = L.words.filter(w => /^[a-z]+$/i.test(w.en));
-    const qs = pick(pool, Math.min(8, pool.length));
-    const tilesMode = level === "p13";
-    let i = 0, score = 0;
-
-    function next() {
-      if (i >= qs.length) return result("write", "spell", score, qs.length, spellGame);
-      const item = qs[i], word = item.en.toLowerCase();
-      let wrong = 0, done = false;
-      render(`
-        ${bar(i, qs.length)}
-        <div class="card center">
-          <p class="muted">ข้อ ${i + 1}/${qs.length} — ${tilesMode ? "แตะตัวอักษรเรียงให้เป็นคำ" : "พิมพ์คำภาษาอังกฤษ"}</p>
-          <div class="big-pic">${item.pic}</div>
-          <div class="th" style="font-size:1.2rem">${esc(item.th)}</div>
-          <div class="play-row"><button class="btn alt" id="play">🔊 ฟัง</button></div>
-          ${tilesMode
-            ? `<div class="slots" id="slots">${[...word].map((_, k) => `<div class="slot" data-s="${k}"></div>`).join("")}</div>
-               <div class="tiles" id="tiles"></div>`
-            : `<input class="type-input" id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${"_ ".repeat(word.length).trim()}">`}
-          <div class="feedback" id="fb"></div>
-        </div>
-        <div class="actions">
-          ${tilesMode ? `<button class="btn alt" id="clear">↩ ล้าง</button>` : `<button class="btn alt" id="hint">💡 ใบ้</button><button class="btn" id="check">✔ ตรวจ</button>`}
-        </div>
-      `);
-      const fb = document.getElementById("fb");
-      document.getElementById("play").onclick = () => speak(item.en);
-      setTimeout(() => speak(item.en), 300);
-
-      function finish(ok) {
-        done = true;
-        if (ok) { score += wrong === 0 ? 1 : 0.5; sfx(true); fb.className = "feedback ok"; fb.textContent = `ถูกต้อง! ${item.en}`; }
-        else { sfx(false); fb.className = "feedback bad"; fb.textContent = `คำที่ถูกคือ ${item.en}`; }
-        speak(item.en);
-        setTimeout(() => { i++; next(); }, ok ? 1400 : 2400);
-      }
-      function wrongTry(reset) {
-        wrong++; sfx(false);
-        if (wrong >= 2) return finish(false);
-        fb.className = "feedback bad"; fb.textContent = "ยังไม่ถูก ลองอีกครั้ง";
-        reset();
-      }
-
-      if (tilesMode) {
-        const letters = shuffle([...word]);
-        const $tiles = document.getElementById("tiles");
-        const slots = [...$app.querySelectorAll(".slot")];
-        const filled = []; // indexes of tiles in slot order
-        $tiles.innerHTML = letters.map((c, k) => `<button class="tile" data-t="${k}">${c}</button>`).join("");
-        const tiles = [...$tiles.querySelectorAll(".tile")];
-        const draw = () => {
-          slots.forEach((s, k) => s.textContent = filled[k] != null ? letters[filled[k]] : "");
-          tiles.forEach((t, k) => t.classList.toggle("used", filled.includes(k)));
-        };
-        const clear = () => { filled.length = 0; draw(); };
-        tiles.forEach(t => t.onclick = () => {
-          if (done || filled.includes(+t.dataset.t)) return;
-          filled.push(+t.dataset.t); draw();
-          if (filled.length === word.length) {
-            const ans = filled.map(k => letters[k]).join("");
-            if (ans === word) finish(true); else setTimeout(() => wrongTry(clear), 300);
-          }
-        });
-        slots.forEach((s, k) => s.onclick = () => { if (!done && k < filled.length) { filled.splice(k); draw(); } });
-        document.getElementById("clear").onclick = () => { if (!done) clear(); };
-      } else {
-        const inp = document.getElementById("inp");
-        inp.focus();
-        const check = () => {
-          if (done) return;
-          const v = inp.value.trim().toLowerCase();
-          if (!v) return;
-          if (v === word) finish(true); else wrongTry(() => { inp.value = ""; inp.focus(); });
-        };
-        document.getElementById("check").onclick = check;
-        inp.onkeydown = e => { if (e.key === "Enter") check(); };
-        document.getElementById("hint").onclick = () => {
-          if (done) return;
-          const cur = inp.value.toLowerCase();
-          let k = 0; while (k < cur.length && cur[k] === word[k]) k++;
-          inp.value = word.slice(0, Math.min(k + 1, word.length));
-          wrong = Math.max(wrong, 0.5); // ใช้คำใบ้ = ได้ครึ่งคะแนน
-          inp.focus();
-        };
-      }
-    }
-    next();
-  }
-
-  function orderGame() {
-    const L = C[level];
-    const qs = pick(L.sentences.filter(s => s.en.split(" ").length >= 2), Math.min(8, L.sentences.length));
-    let i = 0, score = 0;
-
-    function next() {
-      if (i >= qs.length) return result("write", "order", score, qs.length, orderGame);
-      const item = qs[i], parts = item.en.split(" ");
-      let order = shuffle(parts.map((_, k) => k));
-      for (let t = 0; t < 5 && order.every((v, k) => v === k); t++) order = shuffle(order);
-      const placed = [];
-      let wrong = 0, done = false;
-      render(`
-        ${bar(i, qs.length)}
-        <div class="card center">
-          <p class="muted">ข้อ ${i + 1}/${qs.length} — แตะคำเรียงให้เป็นประโยค</p>
-          <div class="big-pic" style="font-size:3.6rem">${item.pic}</div>
-          <div class="th" style="font-size:1.15rem">${esc(item.th)}</div>
-          <div class="play-row"><button class="btn alt" id="play">🔊 ฟัง</button></div>
-          <div class="slots" id="ans"></div>
-          <div class="tiles" id="tiles">${order.map(k => `<button class="tile word" data-k="${k}">${esc(parts[k])}</button>`).join("")}</div>
-          <div class="feedback" id="fb"></div>
-        </div>
-        <div class="actions"><button class="btn alt" id="clear">↩ ล้าง</button></div>
-      `);
-      const fb = document.getElementById("fb"), $ans = document.getElementById("ans");
-      const tiles = [...$app.querySelectorAll("#tiles .tile")];
-      document.getElementById("play").onclick = () => speak(item.en);
-      const draw = () => {
-        $ans.innerHTML = placed.map((k, p) => `<button class="slot word" data-p="${p}">${esc(parts[k])}</button>`).join("");
-        tiles.forEach(t => t.classList.toggle("used", placed.includes(+t.dataset.k)));
-        $ans.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { if (!done) { placed.splice(+b.dataset.p, 1); draw(); } });
-      };
-      const clear = () => { placed.length = 0; draw(); };
-      const finish = ok => {
-        done = true;
-        if (ok) { score += wrong === 0 ? 1 : 0.5; sfx(true); fb.className = "feedback ok"; fb.textContent = "ถูกต้อง!"; }
-        else { sfx(false); fb.className = "feedback bad"; fb.textContent = `ประโยคที่ถูก: ${item.en}`; }
-        speak(item.en);
-        setTimeout(() => { i++; next(); }, ok ? 1600 : 2800);
-      };
-      tiles.forEach(t => t.onclick = () => {
-        if (done || placed.includes(+t.dataset.k)) return;
-        placed.push(+t.dataset.k); draw();
-        if (placed.length === parts.length) {
-          // เทียบเป็นข้อความ เพราะคำซ้ำกันสลับตำแหน่งได้
-          const ok = placed.map(k => parts[k]).join(" ") === item.en;
-          if (ok) return finish(true);
-          wrong++; sfx(false);
-          if (wrong >= 2) return finish(false);
-          fb.className = "feedback bad"; fb.textContent = "ยังไม่ถูก ลองอีกครั้ง";
-          setTimeout(clear, 600);
-        }
-      });
-      document.getElementById("clear").onclick = () => { if (!done) clear(); };
-    }
-    next();
-  }
-
-  document.getElementById("homeBtn").onclick = home;
-  home();
+  A.byId("homeBtn").onclick = () => A.me() ? home() : profiles();
+  A.byId("player").onclick = () => A.me() && home();
+  A.me() ? home() : profiles();
 })();
