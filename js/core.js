@@ -4,15 +4,21 @@
   const A = window.App = {};
 
   // ---------- เนื้อหา ----------
-  const parseList = (s, extra) => s.split(";").map(x => x.trim()).filter(Boolean).map(x => {
-    const [en, th, pic] = x.split("|").map(t => t.trim());
-    return { en, th, pic, ...extra };
+  const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const parseList = (s, extra, lv) => s.split(";").map(x => x.trim()).filter(Boolean).map(x => {
+    const [en, th, img] = x.split("|").map(t => t.trim());
+    return { en, th, pic: img || `${lv}-${slug(en)}`, ...extra }; // pic = ชื่อไฟล์ภาพใน img/
   });
+  A.IMG_V = 4;
+  A.img = (x, cls = "") => `<img class="im ${cls}" src="img/${x.pic || x.img}.webp?v=${A.IMG_V}" alt="${A.esc(x.en || x.title || "")}" draggable="false">`;
   A.levels = {};
   for (const [key, L] of Object.entries(window.CONTENT)) {
-    const topics = L.topics.map(t => ({ ...t, words: parseList(t.words, { topic: t.id }) }));
+    const topics = L.topics.map(t => {
+      const words = parseList(t.words, { topic: t.id }, key);
+      return { ...t, words, cover: words[0] };
+    });
     const n = key === "p13" ? [3, 4] : [4, 5]; // จำนวนคำ: ง่าย ≤ n0, กลาง ≤ n1, ยาก มากกว่า
-    const sentences = parseList(L.sentences).map(s => {
+    const sentences = parseList(L.sentences, {}, key).map(s => {
       const c = s.en.split(" ").length;
       return { ...s, d: c <= n[0] ? 1 : c <= n[1] ? 2 : 3 };
     });
@@ -30,7 +36,11 @@
   A.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   A.pick = (arr, n) => A.shuffle(arr).slice(0, n);
   A.$app = document.getElementById("app");
-  A.render = html => { A.stopTimers(); A.$app.innerHTML = html; window.scrollTo(0, 0); };
+  A.render = html => {
+    A.stopTimers(); A.$app.innerHTML = html; window.scrollTo(0, 0);
+    const b = document.getElementById("bubble");
+    if (b && !b.hidden) { clearTimeout(A.render._t); A.render._t = setTimeout(() => { if (b.isConnected && !A.react._t) b.hidden = true; }, 3500); }
+  };
   A.byId = id => document.getElementById(id);
   A.toast = msg => {
     const t = A.byId("toast");
@@ -120,29 +130,39 @@
   };
 
   // ---------- เสียงเอฟเฟกต์ ----------
-  let actx = null;
-  const audio = () => {
-    try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch {}
-    return actx;
-  };
+  // ใช้ <audio> กับไฟล์ WAV ที่สร้างในเครื่อง (iOS Safari เล่นได้เสถียรกว่า Web Audio)
+  function wav(freqs, noteSec = 0.11, vol = 0.35) {
+    const rate = 22050, per = Math.floor(rate * noteSec), n = Math.max(1, per * freqs.length);
+    const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) {
+      const f = freqs[Math.floor(i / per)] || 0, t = (i % per) / per;
+      const env = f ? Math.min(1, t * 20) * (1 - t) : 0;
+      v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * f * i / rate) * env * vol * 32767, true);
+    }
+    let bin = ""; const u8 = new Uint8Array(buf);
+    for (let i = 0; i < u8.length; i += 4096) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 4096));
+    return "data:audio/wav;base64," + btoa(bin);
+  }
+  const SFX = {};
+  const sfxSrc = { ok: [660, 880], bad: [300, 220], pop: [900], win: [523, 659, 784, 1046], flip: [500] };
+  const silent = wav([0], 0.05);
   A.sfx = type => {
-    const c = audio(); if (!c) return;
-    const seq = { ok: [660, 880], bad: [300, 220], pop: [900], win: [523, 659, 784, 1046], flip: [500] }[type] || [600];
-    seq.forEach((f, i) => {
-      try {
-        const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.11;
-        o.type = type === "bad" ? "triangle" : "sine"; o.frequency.value = f;
-        g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-        o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.2);
-      } catch {}
-    });
+    try {
+      SFX[type] ??= wav(sfxSrc[type] || [600]);
+      const a = new Audio(SFX[type]); a.play().catch(() => {});
+    } catch {}
   };
 
   // ---------- อ่านออกเสียง (TTS) ----------
   const tts = window.speechSynthesis;
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  let voice = null, unlocked = false, iosHint = false;
+  let voice = null, unlocked = false, speakId = 0;
   A.lastUtter = null;
+  A.ttsLog = [];
   function pickVoice() {
     if (!tts) return;
     const vs = tts.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
@@ -151,23 +171,36 @@
   if (tts) {
     pickVoice();
     if (tts.addEventListener) tts.addEventListener("voiceschanged", pickVoice); else tts.onvoiceschanged = pickVoice;
-    const unlock = () => {
-      if (unlocked) return; unlocked = true;
-      try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; tts.speak(u); } catch {}
-      audio();
-    };
-    document.addEventListener("touchend", unlock, true);
-    document.addEventListener("click", unlock, true);
   }
-  A.speak = (text, slow) => {
-    if (!tts) { A.toast("เครื่องนี้ไม่รองรับการอ่านออกเสียง"); return; }
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US"; if (voice) u.voice = voice;
-    u.rate = slow ? 0.55 : 0.85;
-    A.lastUtter = u;
-    if (isIOS && !iosHint) { iosHint = true; A.toast("ถ้าไม่มีเสียง: ปิดโหมดเงียบที่ข้างเครื่อง และเพิ่มเสียง"); }
-    if (tts.speaking || tts.pending) { tts.cancel(); setTimeout(() => tts.speak(u), 80); }
-    else { tts.resume(); tts.speak(u); }
+  // แตะครั้งแรก: เล่นเสียงเงียบผ่าน <audio> เพื่อเปิดระบบเสียงของ iOS
+  const unlock = () => {
+    if (unlocked) return; unlocked = true;
+    try { const a = new Audio(silent); a.play().catch(() => {}); } catch {}
+  };
+  document.addEventListener("touchend", unlock, true);
+  document.addEventListener("click", unlock, true);
+
+  A.speak = (text, slow, onState) => {
+    if (!tts) { A.toast("เครื่องนี้ไม่รองรับการอ่านออกเสียง"); onState?.("ไม่รองรับ speechSynthesis"); return; }
+    const make = () => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US"; if (voice) u.voice = voice;
+      u.rate = slow ? 0.55 : 0.85; u.volume = 1;
+      u.onstart = () => { started = true; onState?.("เริ่มพูดแล้ว ✅"); };
+      u.onerror = e => { onState?.("ผิดพลาด: " + (e.error || "unknown")); A.ttsLog.push(e.error); };
+      A.lastUtter = u; // กัน Safari เก็บกวาดทิ้งก่อนพูดจบ
+      return u;
+    };
+    let started = false; const id = ++speakId;
+    if (tts.speaking || tts.pending) tts.cancel();
+    if (tts.paused) tts.resume();
+    tts.speak(make());
+    // ถ้า 1.5 วิแล้วยังไม่เริ่มพูด ลองใหม่อีกครั้ง
+    setTimeout(() => {
+      if (started || id !== speakId) return;
+      tts.cancel(); tts.speak(make());
+      setTimeout(() => { if (!started && id === speakId) onState?.("ไม่มีเสียงออก (ระบบไม่เริ่มพูด)"); }, 1500);
+    }, 1500);
   };
   A.hush = () => { try { tts && tts.cancel(); } catch {} };
 

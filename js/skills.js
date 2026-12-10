@@ -32,7 +32,7 @@
           <div class="feedback" id="fb"></div>
         </div>
         <div class="choices ${isWord ? (nChoice > 4 ? "three" : "") : "one-col"}">
-          ${opts.map((o, k) => `<button class="choice ${isWord ? "pic" : ""} pop-in" style="animation-delay:${k * 60}ms" data-k="${k}">${isWord ? o.pic : esc(o.en)}</button>`).join("")}
+          ${opts.map((o, k) => `<button class="choice ${isWord ? "pic" : ""} pop-in" style="animation-delay:${k * 60}ms" data-k="${k}">${isWord ? A.img(o) : esc(o.en)}</button>`).join("")}
         </div>`, { i, n: qs.length, info: `ข้อ ${i + 1}/${qs.length}` }));
       bindPlay(target.en);
       let done = false;
@@ -64,7 +64,7 @@
         ${!A.SR ? `<div class="warn">เบราว์เซอร์นี้จับเสียงพูดไม่ได้ — ประเมินตนเองด้วยปุ่มดาวด้านล่าง</div>` : ""}
         <div class="card center pop-in">
           <p class="muted">${ctx.diff === "hard" ? "อ่านออกเสียงเอง (กดฟังได้ถ้าไม่แน่ใจ)" : "ฟังตัวอย่าง แล้วพูดตาม"}</p>
-          <div class="big-pic bob">${item.pic}</div>
+          <div class="big-pic bob">${A.img(item)}</div>
           <div class="prompt">${esc(item.en)}</div>
           ${ctx.diff !== "hard" ? `<div class="th">${esc(item.th)}</div>` : ""}
           ${playRow()}
@@ -111,7 +111,7 @@
     let answered = 0, score = 0;
     A.render(`
       <div class="card pop-in">
-        <div class="big-pic bob">${ps.pic}</div>
+        <div class="big-pic cover">${A.img(ps)}</div>
         <h2 class="center">${esc(ps.title)}</h2>
         <div class="passage">${words.map(w => `<span class="w" data-w="${esc(w.replace(/[^A-Za-z']/g, ""))}">${esc(w)}</span>`).join(" ")}</div>
         <p class="muted small">แตะคำเพื่อฟังเสียง</p>
@@ -174,7 +174,7 @@
       A.render(A.shell(`
         <div class="card center pop-in">
           <p class="muted">${typing ? "พิมพ์คำภาษาอังกฤษ" : "แตะตัวอักษรเรียงให้เป็นคำ"}</p>
-          <div class="big-pic bob">${item.pic}</div>
+          <div class="big-pic bob">${A.img(item)}</div>
           <div class="th big-th">${esc(item.th)}</div>
           <div class="play-row"><button class="btn alt" id="play">🔊 ฟัง</button></div>
           ${typing
@@ -262,7 +262,7 @@
       A.render(A.shell(`
         <div class="card center pop-in">
           <p class="muted">แตะคำเรียงให้เป็นประโยค${decoy ? " (มีคำเกินมา 1 คำ)" : ""}</p>
-          <div class="big-pic bob small-pic">${item.pic}</div>
+          <div class="big-pic bob small-pic">${A.img(item)}</div>
           <div class="th big-th">${esc(item.th)}</div>
           ${ctx.diff === "easy" ? `<div class="play-row"><button class="btn alt" id="play">🔊 ฟัง</button></div>` : ""}
           <div class="slots answer" id="ans"></div>
