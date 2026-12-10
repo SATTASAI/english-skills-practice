@@ -174,3 +174,21 @@ body:has(.advmap) .cel-card .cel-x {background:#e4c38b;color:#4b3620;}
   body[data-adventure-stage] .stage-intro .rules{margin:8px 0;gap:7px;}
   body[data-adventure-stage] .stage-intro>.muted:first-child{margin-bottom:8px;}
 }
+
+/* Preserve distinct feedback states and contrast outside the parchment panels. */
+body[data-adventure-stage] main > .muted,
+body[data-adventure-stage] main > .feedback:not(.ok):not(.bad) {color:#fff2cf;}
+body[data-adventure-stage] main > .feedback.ok {color:#b5efb0;}
+body[data-adventure-stage] main > .feedback.bad {color:#ffd0bc;}
+body[data-adventure-stage] .ws-cell.found {color:#fff;background:#286e50;}
+body[data-adventure-stage] .ws-cell.found.f0 {background:#a93439;}
+body[data-adventure-stage] .ws-cell.found.f1 {background:#2459a8;}
+body[data-adventure-stage] .ws-cell.found.f2 {background:#227651;}
+body[data-adventure-stage] .ws-cell.found.f3 {background:#7545aa;}
+body[data-adventure-stage] .ws-cell.found.f4 {background:#9e4f17;}
+body[data-adventure-stage] .ws-cell.found.f5 {background:#a43b70;}
+body[data-adventure-stage] .ws-cell.miss {background:#ffd0d6;}
+body[data-adventure-stage] .ws-cell.reveal:not(.found) {background:#ffe9a8;}
+body[data-adventure-stage] .drop.burst {background:#e3f8ee;}
+body[data-adventure-stage] .drop.splat {background:#ffe0e4;}
+@media(max-width:720px){body[data-adventure-stage]{background-attachment:scroll;}}
