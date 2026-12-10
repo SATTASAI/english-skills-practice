@@ -507,3 +507,6 @@ button, .choice, .tile, .mem, .ws-cell, .node, .balloon { -webkit-user-select: n
 .heard { min-height: 1.3em; }
 .btn.mic.rec { animation: micPulse 1s ease-in-out infinite; }
 @keyframes micPulse { 50% { box-shadow: 0 0 0 10px rgba(229,72,77,.25); transform: scale(1.04); } }
+.code-input { text-transform: uppercase; letter-spacing: 2px; }
+.code-tag { font-family: ui-monospace, Menlo, monospace; letter-spacing: 2px; background: #eef2ff; color: var(--primary); border-radius: 8px; padding: 2px 8px; font-weight: 700; }
+.teacher-link { color: var(--muted); font-size: .9rem; }

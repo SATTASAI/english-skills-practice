@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "english-skills-practice",
+  "keep_vars": true,
+  "compatibility_date": "2024-09-23",
+  "main": "worker/index.js",
+  // ไฟล์เว็บทั้งหมดอยู่ที่รากรีโป (ไฟล์ที่ไม่ใช่หน้าเว็บกันไว้ใน .assetsignore) · /api/* ผ่าน Worker
+  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": true },
+  "routes": [{ "pattern": "english.banpadengschool.ac.th", "custom_domain": true }],
+  // D1 กลางของโรงเรียน · ตารางของระบบนี้ขึ้นต้นด้วย esp_ เท่านั้น
+  "d1_databases": [
+    { "binding": "DB", "database_name": "banpadeng_school_db", "database_id": "870fa9ec-122f-4161-a1ca-cc9979dcfa30" }
+  ]
+  // secret: TEACHER_PASSWORD (รหัสผ่านครู) ตั้งใน Cloudflare dashboard หรือ `wrangler secret put TEACHER_PASSWORD`
+}

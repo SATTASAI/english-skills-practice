@@ -28,3 +28,25 @@
 
 เว็บ static ล้วน ไม่มี login ข้อมูลเก็บใน localStorage ของเครื่อง
 เสียงอ่านและการจับเสียงพูดใช้ Web Speech API (แนะนำ Chrome หรือ Safari, ไมค์ต้องเปิดผ่าน https)
+
+## ระบบบันทึกความก้าวหน้าสำหรับครู
+- ครูเปิด `teacher.html` → ใส่รหัสผ่านครู → สร้างห้องเรียน (ได้รหัสห้อง 6 ตัว)
+- นักเรียนใส่รหัสห้องตอนสร้างผู้เล่น หรือเมนู ☰ → ห้องเรียน · ผลทุกครั้งที่เล่น (ผ่าน/ไม่ผ่านด่าน, ฝึกอิสระ, มินิเกมโบนัส) ส่งขึ้นระบบอัตโนมัติ ออฟไลน์จะเก็บคิวไว้แล้วส่งภายหลัง
+- หน้าครู: ภาพรวมรายห้อง, คะแนนเฉลี่ย ฟัง/พูด/อ่าน/เขียน, ไทม์ไลน์รายคน, ส่งออก CSV (เปิดใน Excel ได้ ภาษาไทยไม่เพี้ยน)
+
+### เซิร์ฟเวอร์ (Cloudflare Worker)
+- Worker `english-skills-practice` (`worker/index.js`) เสิร์ฟทั้งเว็บและ `/api/*` ที่ `english.banpadengschool.ac.th`
+- D1 กลาง `banpadeng_school_db` · **เขียนได้เฉพาะตาราง `esp_*`** (`esp_classes`, `esp_players`, `esp_events`, `esp_login_failures`) สร้างอัตโนมัติด้วย `CREATE TABLE IF NOT EXISTS` ไม่แตะตารางระบบอื่น
+- secret `TEACHER_PASSWORD` = รหัสผ่านครู (ตั้งใน Cloudflare dashboard → Settings → Variables and Secrets)
+- เวอร์ชันบน GitHub Pages เรียก API ข้ามโดเมนไปที่ `english.banpadengschool.ac.th` (อนุญาต CORS ไว้แล้ว)
+
+### ติดตั้งครั้งแรก
+1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → เลือก `SATTASAI/english-skills-practice` (ไม่ต้องตั้ง build command)
+2. ตั้ง secret `TEACHER_PASSWORD`
+3. deploy แล้วโดเมน `english.banpadengschool.ac.th` จะถูกสร้างตาม `wrangler.jsonc`
+
+### ทดสอบ
+```sh
+node --check worker/index.js
+npm test        # node --test tests/*.test.mjs (ใช้ SQLite จำลอง D1 ไม่แตะฐานจริง)
+```
