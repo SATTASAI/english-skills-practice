@@ -16,17 +16,73 @@
   A.preload = list => list.forEach(x => { const u = imgSrc(x); if (loaded.has(u)) return; loaded.add(u); const i = new Image(); i.decoding = "async"; i.src = u; });
   A.idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 400));
   A.levels = {};
+  // ภาพที่มีอยู่จริง (js/img-index.js) — คำที่ยังไม่มีภาพจะไม่แสดงในเกม
+  const IMG = window.IMG_KEYS ? new Set(window.IMG_KEYS.split(" ")) : null;
+  const OTHER = { p13: "p46", p46: "p13" };
+  const withImg = (w, lv) => {
+    if (!IMG || IMG.has(w.pic)) return w;
+    const alt = `${OTHER[lv]}-${slug(w.en)}`; // ใช้ภาพจากอีกช่วงชั้นได้
+    return IMG.has(alt) ? { ...w, pic: alt } : null;
+  };
+  // ประโยคแม่แบบตามชนิดหมวด: [อังกฤษ, ไทย] · X = คำศัพท์, a = a/an, T = คำแปล
+  const KIND = { animals: "animal", fruits: "food", colors: "color", body: "body", school: "noun", family: "family", nature: "noun",
+    home: "noun", food: "food", jobs: "job", places: "place", transport: "noun", things: "noun", actions: "verb",
+    feelings: "feel", sports: "sport", wild: "animal" };
+  const TPL = {
+    animal: [["I can see a X.", "ฉันเห็นTT"], ["Look at the X.", "ดูTTตัวนั้นสิ"]],
+    noun: [["I can see the X.", "ฉันมองเห็นTT"], ["Where is the X?", "TTอยู่ที่ไหน"]],
+    thing: [["This is a X.", "นี่คือTT"], ["I like the X.", "ฉันชอบTT"]],
+    food: [["Can I have the X, please?", "ขอTTหน่อยได้ไหม"], ["This X is yummy.", "TTนี้อร่อย"]],
+    color: [["It is X.", "มันเป็นTT"]],
+    family: [["This is my X.", "นี่คือTTของฉัน"], ["I love my X.", "ฉันรักTTของฉัน"]],
+    body: [["This is my X.", "นี่คือTTของฉัน"], ["Touch your X.", "แตะTTของเธอ"]],
+    job: [["He is a X.", "เขาเป็นTT"], ["I want to be a X.", "ฉันอยากเป็นTT"]],
+    place: [["I go to the X.", "ฉันไปTT"], ["Where is the X?", "TTอยู่ที่ไหน"]],
+    verb: [["I can X.", "ฉันTTได้"], ["Can you X?", "เธอTTได้ไหม"]],
+    feel: [["I am X.", "ฉันรู้สึกTT"], ["Are you X?", "เธอรู้สึกTTไหม"]],
+    adj: [["It is X.", "มันTT"], ["Is it X?", "มันTTไหม"]],
+    sport: [["I like X.", "ฉันชอบTT"], ["Do you like X?", "เธอชอบTTไหม"]],
+    weather: [["It is X today.", "วันนี้TT"]],
+    ill: [["I have a X.", "ฉันTT"]]
+  };
+  const SING_S = /^(bus|glass|dress|octopus|walrus|cactus|lotus|chess|grass|princess|actress|iris|compass|circus|gymnastics|hippopotamus)$/;
+  const plural = w => /^(teeth|feet|people|children|mice)$/.test(w) || (/s$/.test(w) && !SING_S.test(w.split(" ").pop()));
+  const an = w => /^(uni|use|eu|one|ukulele)/.test(w) ? "a" : /^(hour|honest)/.test(w) || /^[aeiou]/.test(w) ? "an" : "a";
+  function makeSentence(tpl, w) {
+    if (/^(police|game)$/.test(w.en)) return null;
+    let [en, th] = tpl; const x = w.en, pl = plural(x.toLowerCase());
+    if (pl) en = en.replace("This is a X", "These are X").replace("I can see a X", "I can see X").replace("This X is", "These X are")
+      .replace("This is my X", "These are my X").replace("Where is the X", "Where are the X").replace("I have a X", "I have X");
+    if (pl && / a X/.test(en)) return null;
+    en = en.replace(/\ba X/, `${an(x.toLowerCase())} X`).replace("X", x);
+    en = en[0].toUpperCase() + en.slice(1);
+    return { en, th: th.replace("TT", w.th.split("/")[0]), pic: w.pic, topic: w.topic, gen: true };
+  }
   for (const [key, L] of Object.entries(window.CONTENT)) {
-    const topics = L.topics.map(t => {
-      const words = parseList(t.words, { topic: t.id }, key);
-      return { ...t, words, cover: words[0] };
-    });
+    const raw = L.topics.map(t => ({ ...t, kind: KIND[t.id], words: t.words }));
+    for (const m of (window.CONTENT_MORE || {})[key] || []) {
+      const t = raw.find(x => x.id === m.id);
+      if (t) t.words += ";" + m.words; else raw.push({ ...m });
+    }
+    const seen = new Set(), all = [];
+    const topics = raw.map(t => {
+      const tw = new Set();
+      const words = parseList(t.words, { topic: t.id }, key).map(w => withImg(w, key)).filter(w => {
+        const k = w && w.en.toLowerCase();
+        if (!w || tw.has(k)) return false; tw.add(k);
+        if (!seen.has(k)) { seen.add(k); all.push(w); }
+        return true;
+      });
+      return { id: t.id, name: t.name, icon: t.icon, kind: t.kind, words, cover: words[0] };
+    }).filter(t => t.words.length >= 8);
     const n = key === "p13" ? [3, 4] : [4, 5]; // จำนวนคำ: ง่าย ≤ n0, กลาง ≤ n1, ยาก มากกว่า
-    const sentences = parseList(L.sentences, {}, key).map(s => {
-      const c = s.en.split(" ").length;
-      return { ...s, d: c <= n[0] ? 1 : c <= n[1] ? 2 : 3 };
-    });
-    A.levels[key] = { key, name: L.name, topics, words: topics.flatMap(t => t.words), sentences, passages: L.passages };
+    const dOf = s => { const c = s.en.split(" ").length; return { ...s, d: c <= n[0] ? 1 : c <= n[1] ? 2 : 3 }; };
+    const sentences = parseList(L.sentences, {}, key).map(dOf);
+    const gen = [];
+    for (const t of topics) for (const w of t.words) for (const tp of TPL[t.kind] || []) {
+      const s = makeSentence(tp, w); if (s) gen.push(dOf(s));
+    }
+    A.levels[key] = { key, name: L.name, topics, words: all, sentences, genSentences: gen, passages: L.passages };
   }
 
   A.DIFFS = {

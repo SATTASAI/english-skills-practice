@@ -128,7 +128,7 @@ async function sync(req, env) {
   stmts.push(env.DB.prepare(`UPDATE esp_players SET name = COALESCE(NULLIF(?, ''), name), avatar = COALESCE(NULLIF(?, ''), avatar),
       xp = ?, lv = ?, stars = ?, stage_max = ?, plays = ?, last_seen = ? WHERE id = ?`).bind(
     str(p.name, 40), str(p.avatar, 16), int(p.xp, 0, 10000000), int(p.lv, 1, 999, 1), int(p.stars, 0, 9999),
-    int(p.stageMax, 0, 99), int(p.plays, 0, 1000000), now, id));
+    int(p.stageMax, 0, 100000), int(p.plays, 0, 1000000), now, id));
   const res = await env.DB.batch(stmts);
   const saved = res.slice(0, -1).reduce((a, r) => a + (r.meta?.changes || 0), 0);
   return json(req, { ok: true, saved });
@@ -218,7 +218,7 @@ async function exportCsv(req, env, url) {
       ...results.map(r => [r.name, thaiTime(r.at), r.kind, r.skill, r.game, r.stage == null ? "" : r.stage + 1, r.diff, r.score, r.total, r.pct, r.stars, r.passed ? "ผ่าน" : "ไม่ผ่าน", r.note])]);
   } else {
     const sk = (p, s) => p.skills[s] ? p.skills[s].avg : "";
-    out = csv([["ชื่อ", "ช่วงชั้น", "เลเวล", "XP", "ดาว", "ด่านที่ผ่าน (จาก 30)", "จำนวนครั้งที่เล่น", "ฟัง %", "พูด %", "อ่าน %", "เขียน %", "มินิเกม %", "เล่นล่าสุด"],
+    out = csv([["ชื่อ", "ช่วงชั้น", "เลเวล", "XP", "ดาว", "ด่านที่ผ่าน", "จำนวนครั้งที่เล่น", "ฟัง %", "พูด %", "อ่าน %", "เขียน %", "มินิเกม %", "เล่นล่าสุด"],
       ...d.players.map(p => [p.name, p.level === "p46" ? "ป.4–6" : "ป.1–3", p.lv, p.xp, p.stars, p.stage_max, p.plays,
         sk(p, "listen"), sk(p, "speak"), sk(p, "read"), sk(p, "write"), sk(p, "game"), thaiTime(p.last_seen)])]);
   }
