@@ -1,0 +1,269 @@
+// แกนกลาง: ข้อมูล, โปรไฟล์ผู้เล่น, เสียง, มาสคอต, XP/เหรียญตรา
+(() => {
+  "use strict";
+  const A = window.App = {};
+
+  // ---------- เนื้อหา ----------
+  const parseList = (s, extra) => s.split(";").map(x => x.trim()).filter(Boolean).map(x => {
+    const [en, th, pic] = x.split("|").map(t => t.trim());
+    return { en, th, pic, ...extra };
+  });
+  A.levels = {};
+  for (const [key, L] of Object.entries(window.CONTENT)) {
+    const topics = L.topics.map(t => ({ ...t, words: parseList(t.words, { topic: t.id }) }));
+    const n = key === "p13" ? [3, 4] : [4, 5]; // จำนวนคำ: ง่าย ≤ n0, กลาง ≤ n1, ยาก มากกว่า
+    const sentences = parseList(L.sentences).map(s => {
+      const c = s.en.split(" ").length;
+      return { ...s, d: c <= n[0] ? 1 : c <= n[1] ? 2 : 3 };
+    });
+    A.levels[key] = { key, name: L.name, topics, words: topics.flatMap(t => t.words), sentences, passages: L.passages };
+  }
+
+  A.DIFFS = {
+    easy: { name: "ง่าย", icon: "🌱", n: 1 },
+    medium: { name: "กลาง", icon: "🔥", n: 2 },
+    hard: { name: "ยาก", icon: "⚡", n: 3 }
+  };
+
+  // ---------- helpers ----------
+  A.esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  A.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  A.pick = (arr, n) => A.shuffle(arr).slice(0, n);
+  A.$app = document.getElementById("app");
+  A.render = html => { A.stopTimers(); A.$app.innerHTML = html; window.scrollTo(0, 0); };
+  A.byId = id => document.getElementById(id);
+  A.toast = msg => {
+    const t = A.byId("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(A.toast._t); A.toast._t = setTimeout(() => t.classList.remove("show"), 2400);
+  };
+  // ตัวจับเวลาของเกม ล้างอัตโนมัติเมื่อเปลี่ยนหน้า
+  let timers = [], rafs = [];
+  A.later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+  A.every = (fn, ms) => { const id = setInterval(fn, ms); timers.push(id); return id; };
+  A.raf = fn => {
+    let alive = true;
+    const loop = t => { if (alive && fn(t) !== false) requestAnimationFrame(loop); };
+    requestAnimationFrame(loop); rafs.push(() => { alive = false; });
+  };
+  A.stopTimers = () => {
+    timers.forEach(id => { clearTimeout(id); clearInterval(id); }); timers = [];
+    rafs.forEach(stop => stop()); rafs = [];
+    A.onLeave?.(); A.onLeave = null;
+  };
+  A.starsFor = pct => pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
+  A.starStr = n => "⭐".repeat(n) + '<span class="dim">⭐</span>'.repeat(3 - n);
+
+  // ---------- storage / profiles ----------
+  const KEY = "esp2";
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
+  A.db = load() || { profiles: [], current: null };
+  A.save = () => { try { localStorage.setItem(KEY, JSON.stringify(A.db)); } catch {} };
+  A.AVATARS = ["🦊", "🐼", "🐯", "🐸", "🐵", "🐰", "🐨", "🦁", "🐧", "🦄", "🐙", "🐲", "🐶", "🐱", "🐻", "🦖"];
+  A.me = () => A.db.profiles.find(p => p.id === A.db.current) || null;
+  A.newProfile = (name, avatar) => {
+    const p = { id: "p" + Date.now().toString(36), name, avatar, level: "p13", xp: 0, stages: {}, best: {}, badges: [], plays: {} };
+    A.db.profiles.push(p); A.db.current = p.id; A.save(); return p;
+  };
+  A.L = () => A.levels[A.me()?.level || "p13"];
+
+  // ---------- XP / เลเวล ----------
+  A.lvInfo = xp => {
+    let lv = 1, need = 100, rest = xp;
+    while (rest >= need) { rest -= need; lv++; need = 100 + (lv - 1) * 50; }
+    return { lv, cur: rest, need };
+  };
+  A.totalStars = p => Object.values(p.stages).reduce((a, b) => a + b, 0);
+
+  A.BADGES = [
+    { id: "first", icon: "🎯", name: "ก้าวแรก", desc: "เล่นจบ 1 ครั้ง", ok: p => sum(p.plays) >= 1 },
+    { id: "perfect", icon: "💯", name: "ไร้ที่ติ", desc: "ได้คะแนนเต็ม 100%", ok: p => p.perfect },
+    { id: "stars10", icon: "⭐", name: "นักสะสมดาว", desc: "สะสมดาวในแผนที่ 10 ดวง", ok: p => A.totalStars(p) >= 10 },
+    { id: "stars50", icon: "🌟", name: "ดาวจรัสแสง", desc: "สะสมดาวในแผนที่ 50 ดวง", ok: p => A.totalStars(p) >= 50 },
+    { id: "listen", icon: "🎧", name: "หูทิพย์", desc: "เล่นฝึกฟัง 5 ครั้ง", ok: p => (p.plays.listen || 0) >= 5 },
+    { id: "speak", icon: "🗣️", name: "นักพูดตัวยง", desc: "เล่นฝึกพูด 5 ครั้ง", ok: p => (p.plays.speak || 0) >= 5 },
+    { id: "read", icon: "📖", name: "หนอนหนังสือ", desc: "อ่านเรื่อง 5 ครั้ง", ok: p => (p.plays.read || 0) >= 5 },
+    { id: "write", icon: "✍️", name: "นักเขียนน้อย", desc: "เล่นฝึกเขียน 5 ครั้ง", ok: p => ((p.plays.spell || 0) + (p.plays.order || 0)) >= 5 },
+    { id: "games", icon: "🎮", name: "เซียนมินิเกม", desc: "เล่นมินิเกมครบทั้ง 5 เกม", ok: p => ["memory", "balloon", "falling", "quiz", "wordsearch"].every(g => p.plays[g]) },
+    { id: "w1", icon: "🥉", name: "ผ่านโลกง่าย", desc: "ผ่านทุกด่านโลกง่าย", ok: p => worldDone(p, "easy") },
+    { id: "w2", icon: "🥈", name: "ผ่านโลกกลาง", desc: "ผ่านทุกด่านโลกกลาง", ok: p => worldDone(p, "medium") },
+    { id: "w3", icon: "🥇", name: "ผ่านโลกยาก", desc: "ผ่านทุกด่านโลกยาก", ok: p => worldDone(p, "hard") },
+    { id: "lv5", icon: "🚀", name: "เลเวล 5", desc: "ไปถึงเลเวล 5", ok: p => A.lvInfo(p.xp).lv >= 5 },
+    { id: "lv10", icon: "👑", name: "เลเวล 10", desc: "ไปถึงเลเวล 10", ok: p => A.lvInfo(p.xp).lv >= 10 }
+  ];
+  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  function worldDone(p, diff) {
+    return Object.keys(A.levels).some(lv => {
+      const n = A.STAGES.length;
+      for (let i = 0; i < n; i++) if (!(p.stages[`${lv}:${diff}:${i}`] >= 1)) return false;
+      return true;
+    });
+  }
+
+  // บันทึกผลหนึ่งรอบ คืนค่า {xp, levelUp, newBadges, stars}
+  A.record = ({ kind, key, stageKey, score, total, diff }) => {
+    const p = A.me();
+    const pct = total ? Math.round((score / total) * 100) : 0;
+    const stars = A.starsFor(pct);
+    const mult = A.DIFFS[diff]?.n || 1;
+    const before = A.lvInfo(p.xp).lv;
+    const xp = Math.round(score * 4 * mult + stars * 10);
+    p.xp += xp;
+    p.plays[kind] = (p.plays[kind] || 0) + 1;
+    if (pct === 100) p.perfect = true;
+    if (key) p.best[key] = Math.max(p.best[key] || 0, pct);
+    if (stageKey) p.stages[stageKey] = Math.max(p.stages[stageKey] || 0, stars);
+    const newBadges = A.BADGES.filter(b => !p.badges.includes(b.id) && b.ok(p));
+    newBadges.forEach(b => p.badges.push(b.id));
+    A.save();
+    return { pct, stars, xp, levelUp: A.lvInfo(p.xp).lv > before ? A.lvInfo(p.xp).lv : 0, newBadges };
+  };
+
+  // ---------- เสียงเอฟเฟกต์ ----------
+  let actx = null;
+  const audio = () => {
+    try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch {}
+    return actx;
+  };
+  A.sfx = type => {
+    const c = audio(); if (!c) return;
+    const seq = { ok: [660, 880], bad: [300, 220], pop: [900], win: [523, 659, 784, 1046], flip: [500] }[type] || [600];
+    seq.forEach((f, i) => {
+      try {
+        const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.11;
+        o.type = type === "bad" ? "triangle" : "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.2);
+      } catch {}
+    });
+  };
+
+  // ---------- อ่านออกเสียง (TTS) ----------
+  const tts = window.speechSynthesis;
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let voice = null, unlocked = false, iosHint = false;
+  A.lastUtter = null;
+  function pickVoice() {
+    if (!tts) return;
+    const vs = tts.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
+    voice = vs.find(v => /samantha|google us|aria|jenny/i.test(v.name)) || (isIOS ? null : vs[0]) || null;
+  }
+  if (tts) {
+    pickVoice();
+    if (tts.addEventListener) tts.addEventListener("voiceschanged", pickVoice); else tts.onvoiceschanged = pickVoice;
+    const unlock = () => {
+      if (unlocked) return; unlocked = true;
+      try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; tts.speak(u); } catch {}
+      audio();
+    };
+    document.addEventListener("touchend", unlock, true);
+    document.addEventListener("click", unlock, true);
+  }
+  A.speak = (text, slow) => {
+    if (!tts) { A.toast("เครื่องนี้ไม่รองรับการอ่านออกเสียง"); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; if (voice) u.voice = voice;
+    u.rate = slow ? 0.55 : 0.85;
+    A.lastUtter = u;
+    if (isIOS && !iosHint) { iosHint = true; A.toast("ถ้าไม่มีเสียง: ปิดโหมดเงียบที่ข้างเครื่อง และเพิ่มเสียง"); }
+    if (tts.speaking || tts.pending) { tts.cancel(); setTimeout(() => tts.speak(u), 80); }
+    else { tts.resume(); tts.speak(u); }
+  };
+  A.hush = () => { try { tts && tts.cancel(); } catch {} };
+
+  // ---------- จับเสียงพูด ----------
+  A.SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const NUM = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  const norm = s => s.toLowerCase().replace(/[’']/g, "").replace(/\b(\d+)\b/g, (m, d) => NUM[+d] ?? d)
+    .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  function lev(a, b) {
+    const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[n];
+  }
+  A.similarity = (target, heard) => {
+    const t = norm(target), h = norm(heard);
+    if (!t || !h) return 0;
+    if (t === h || (` ${h} `).includes(` ${t} `)) return 1;
+    return Math.max(0, 1 - lev(t, h) / Math.max(t.length, h.length));
+  };
+  A.listenOnce = (onResult, onEnd) => {
+    const r = new A.SR();
+    r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
+    let got = false;
+    r.onresult = e => { got = true; onResult(Array.from(e.results[0]).map(a => a.transcript)); };
+    r.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") A.toast("กรุณาอนุญาตให้ใช้ไมโครโฟน");
+      else if (e.error === "no-speech") A.toast("ไม่ได้ยินเสียง ลองพูดอีกครั้ง");
+      else if (e.error !== "aborted") A.toast("จับเสียงไม่สำเร็จ ลองใหม่");
+    };
+    r.onend = () => onEnd(got);
+    try { r.start(); } catch { onEnd(false); }
+    return r;
+  };
+
+  // ---------- มาสคอต ----------
+  A.MASCOT = "🦉";
+  A.mascotName = "น้องฮูก";
+  const CHEERS = ["เก่งมาก!", "ยอดเยี่ยม!", "ถูกต้อง!", "สุดยอด!", "Great!", "Good job!", "Excellent!"];
+  const OOPS = ["ไม่เป็นไรนะ", "ลองใหม่!", "เกือบแล้ว!", "สู้ ๆ!", "Try again!"];
+  A.mascotHTML = (msg = "") => `<div class="mascot-wrap" id="mascot"><div class="mascot">${A.MASCOT}</div><div class="bubble" id="bubble"${msg ? "" : " hidden"}>${A.esc(msg)}</div></div>`;
+  A.react = (ok, msg) => {
+    const m = A.byId("mascot"); if (!m) return;
+    const face = m.querySelector(".mascot"), b = A.byId("bubble");
+    face.classList.remove("cheer", "shake"); void face.offsetWidth;
+    face.classList.add(ok ? "cheer" : "shake");
+    b.hidden = false; b.textContent = msg || A.pick(ok ? CHEERS : OOPS, 1)[0];
+    clearTimeout(A.react._t); A.react._t = setTimeout(() => { if (b.isConnected) b.hidden = true; }, 2600);
+  };
+  A.floatText = (text, el, cls = "") => {
+    const r = (el || A.$app).getBoundingClientRect();
+    const f = document.createElement("div");
+    f.className = "float-xp " + cls; f.textContent = text;
+    f.style.left = (r.left + r.width / 2) + "px"; f.style.top = (r.top + window.scrollY) + "px";
+    document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
+  };
+
+  // ---------- พลุ ----------
+  A.confetti = () => {
+    const c = document.createElement("canvas");
+    c.className = "confetti"; c.width = innerWidth; c.height = innerHeight;
+    document.body.appendChild(c);
+    const g = c.getContext("2d"), cols = ["#ff6b6b", "#ffd93d", "#6bcB77", "#4d96ff", "#c77dff", "#ff9f45"];
+    const ps = Array.from({ length: 90 }, () => ({
+      x: c.width / 2 + (Math.random() - .5) * 80, y: c.height * .35, vx: (Math.random() - .5) * 12, vy: -Math.random() * 12 - 4,
+      r: Math.random() * 6 + 4, col: cols[Math.random() * cols.length | 0], a: Math.random() * 6, va: (Math.random() - .5) * .3
+    }));
+    let t0 = performance.now();
+    const step = t => {
+      g.clearRect(0, 0, c.width, c.height);
+      ps.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.a += p.va; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = p.col; g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); g.restore(); });
+      if (t - t0 < 2200) requestAnimationFrame(step); else c.remove();
+    };
+    requestAnimationFrame(step);
+  };
+
+  // ---------- ส่วนหัว ----------
+  A.header = title => {
+    A.byId("title").textContent = title;
+    const p = A.me(), chip = A.byId("player");
+    if (!p) { chip.innerHTML = ""; return; }
+    const lv = A.lvInfo(p.xp);
+    chip.innerHTML = `<span class="av">${p.avatar}</span><span class="lv">Lv.${lv.lv}</span>`;
+  };
+
+  // โครงหน้าจอเกม: แถบความคืบหน้า + มาสคอต
+  A.shell = (inner, { i = 0, n = 1, info = "" } = {}) => `
+    <div class="hud">
+      <div class="progress"><div style="width:${(i / n) * 100}%"></div></div>
+      <div class="hud-info">${info}</div>
+    </div>
+    ${inner}
+    ${A.mascotHTML()}
+  `;
+})();
