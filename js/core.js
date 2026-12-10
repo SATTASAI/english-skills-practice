@@ -337,7 +337,7 @@
   // ฟังเสียงพูด 1 ครั้ง — คืนตัวควบคุมที่มี stop()/abort()
   // iPhone: ต้องหยุดเสียงอ่าน/เสียงเอฟเฟกต์ให้เงียบก่อนเริ่ม ไม่งั้นไมค์จะไม่ได้ยินอะไรเลย (มักเกิดหลังมินิเกมที่มีเสียงเยอะ)
   A.listenOnce = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
-    let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, startT = 0, retried = false, cancelled = false, heard = false;
+    let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, cancelled = false;
     const finish = alts => { if (done) return; done = true; onResult(alts.filter(Boolean)); };
     const end = () => {
       if (ended) return; ended = true; A.recording = false; clearTimeout(timer);
@@ -352,9 +352,7 @@
       if (cancelled) return end();
       r = new A.SR();
       r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
-      r.onspeechstart = r.onsoundstart = () => { heard = true; };
       r.onresult = e => {
-        heard = true;
         const res = e.results[e.results.length - 1];
         const alts = Array.from(res).map(a => a.transcript.trim());
         last = Array.from(e.results).map(x => x[0].transcript).join(" ").trim() || last;
@@ -362,24 +360,24 @@
         if (res.isFinal) { finish(alts.concat(last)); try { r.stop(); } catch {} }
       };
       r.onerror = e => { errCode = e.error; };
-      r.onend = () => {
-        // จบเร็วผิดปกติโดยไม่ได้ยินอะไรและไม่มี error = ไมค์ยังไม่พร้อม → ลองใหม่อัตโนมัติ 1 ครั้ง
-        if (!done && !last && !heard && !cancelled && !retried && (!errCode || errCode === "no-speech" || errCode === "audio-capture") && Date.now() - startT < 1500) {
-          retried = true; errCode = ""; return setTimeout(start, 350);
-        }
-        end();
-      };
-      startT = Date.now();
-      clearTimeout(timer); timer = setTimeout(() => { try { r.stop(); } catch {} }, maxMs);
+      r.onend = () => end();
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        try { r.stop(); } catch {}
+        // กันค้าง "กำลังฟัง": ถ้าเครื่องไม่ส่ง onend กลับมา ให้จบเอง
+        timer = setTimeout(() => { try { r.abort(); } catch {} end(); }, 1500);
+      }, maxMs);
       try { r.start(); } catch (e) { errCode = "start"; end(); }
     };
-    // เงียบก่อนเปิดไมค์: หยุดเสียงอ่านและเอฟเฟกต์ แล้วรอให้เสียงหยุดจริง (สูงสุด ~1 วินาที)
+    // เงียบก่อนเปิดไมค์ แล้วเริ่มฟังทันทีในจังหวะที่แตะ (iPhone ไม่ยอมเปิดไมค์ถ้าเริ่มช้ากว่าการแตะ)
     A.recording = true; A.hush(); A.stopSfx();
-    const tts = window.speechSynthesis, t0 = Date.now();
-    const wait = () => (tts && (tts.speaking || tts.pending) && Date.now() - t0 < 1000) ? setTimeout(wait, 100) : setTimeout(start, 250);
-    wait();
+    start();
     return {
-      stop: () => { if (r) { try { r.stop(); } catch {} } else { cancelled = true; } },
+      stop: () => {
+        if (!r) { cancelled = true; return; }
+        try { r.stop(); } catch {}
+        clearTimeout(timer); timer = setTimeout(() => { try { r.abort(); } catch {} end(); }, 1500); // กันค้าง
+      },
       abort: () => { cancelled = true; if (r) { try { r.abort(); } catch {} } }
     };
   };
