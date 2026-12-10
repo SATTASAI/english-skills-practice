@@ -135,8 +135,10 @@
     return { i, diff, sk, topic, passage, mini, boss: (i + 1) % 10 === 0 };
   }
 
-  function home() {
+  function home(opt = {}) {
     const p = A.me(); if (!p) return profiles();
+    const cel = opt.celebrate || null;
+    A.idle(() => A.preload([...A.L().words, ...A.L().sentences, ...A.L().passages]));
     endStage(); A.hush(); A.header("English Adventure");
     const lv = A.lvInfo(p.xp), L = A.L();
     const gap = 104, H = STAGE_N * gap + 140;
@@ -172,11 +174,11 @@
         <div class="castle" style="top:6px">🏆</div>
         ${pts.map((q, i) => {
           const s = stageInfo(i), open = isOpen(i), st = starsAt(i);
-          return `<button class="node ${open ? "" : "locked"} ${st ? "done" : ""} ${i === curIdx ? "current" : ""} ${s.boss ? "boss" : ""} d-${s.diff}" data-i="${i}" style="left:${q.x}%;top:${q.y}px">
+          return `<button class="node ${open ? "" : "locked"} ${st ? "done" : ""} ${cel && cel.i === i ? "just-done" : ""} ${cel && cel.i + 1 === i && cel.unlocked ? "just-open" : ""} ${i === curIdx ? "current" : ""} ${s.boss ? "boss" : ""} d-${s.diff}" data-i="${i}" style="left:${q.x}%;top:${q.y}px">
             <span class="nnum">${i + 1}</span>
             ${open ? `<span class="nico">${s.sk.icon}</span>` : `<span class="nlock"></span>`}
             ${open && st ? `<span class="nstars">${[0, 1, 2].map(k => `<i class="${k < st ? "on" : ""}"></i>`).join("")}</span>` : ""}
-            ${i === curIdx ? `<span class="me-pin">${p.avatar}</span>` : ""}
+            ${i === curIdx ? `<span class="me-pin"${cel ? ' style="visibility:hidden"' : ""}>${p.avatar}</span>` : ""}
           </button>`;
         }).join("")}
       </div>
@@ -189,7 +191,51 @@
       stageIntro(i);
     });
     const c = A.$app.querySelector(".node.current");
-    if (c) setTimeout(() => c.scrollIntoView({ block: "center" }), 30);
+    if (cel) return celebrate(cel, pts, curIdx, p);
+    if (c) c.scrollIntoView({ block: "center" });
+  }
+
+  // ฉลองผ่านด่านบนแผนที่: ดาวเด้ง → ตัวละครเดินไปด่านถัดไป → การ์ดสรุป
+  function celebrate(cel, pts, curIdx, p) {
+    const map = A.$app.querySelector(".advmap"), from = A.$app.querySelector(`.node[data-i="${cel.i}"]`);
+    if (from) from.scrollIntoView({ block: "center" });
+    A.sfx("win");
+    const walker = document.createElement("div");
+    walker.className = "walker"; walker.textContent = p.avatar;
+    walker.style.left = pts[cel.i].x + "%"; walker.style.top = pts[cel.i].y + "px";
+    map.appendChild(walker);
+    const pin = A.$app.querySelector(".node.current .me-pin");
+    const to = curIdx !== cel.i ? curIdx : null;
+    A.later(() => {
+      if (to == null) return showCard();
+      const target = A.$app.querySelector(`.node[data-i="${to}"]`);
+      target && target.scrollIntoView({ block: "center", behavior: "smooth" });
+      walker.classList.add("go");
+      walker.style.left = pts[to].x + "%"; walker.style.top = pts[to].y + "px";
+      A.later(() => { walker.remove(); if (pin) pin.style.visibility = ""; A.sfx("pop"); showCard(); }, 1100);
+    }, 900);
+    function showCard() {
+      A.confetti();
+      const lv = A.lvInfo(p.xp), hasNext = cel.i + 1 < STAGE_N;
+      const card = document.createElement("div");
+      card.className = "cel-card pop-up";
+      card.innerHTML = `
+        <button class="cel-x" aria-label="ปิด">✕</button>
+        <div class="cel-head"><span class="cel-title">ผ่านด่าน ${cel.i + 1}!</span>
+          <span class="cel-stars">${[0, 1, 2].map(k => `<i class="${k < cel.stars ? "on" : ""}" style="animation-delay:${k * 0.18}s"></i>`).join("")}</span></div>
+        <div class="cel-row"><span class="xp-gain">+${cel.xp} XP${cel.xpMult > 1 ? " ×2" : ""}</span>
+          <div class="xpbar grow"><div style="width:${lv.cur / lv.need * 100}%"></div><span>Lv.${lv.lv} · ${lv.cur}/${lv.need}</span></div></div>
+        <div class="cel-checks"><span class="on">✔ ผ่าน</span><span class="${cel.h ? "on" : ""}">${cel.h ? "✔" : "✖"} หัวใจ</span><span class="${cel.t ? "on" : ""}">${cel.t ? "✔" : "✖"} เวลา</span></div>
+        ${cel.levelUp ? `<div class="levelup">เลเวลอัป! ตอนนี้เลเวล ${cel.levelUp}</div>` : ""}
+        ${cel.badges.map(b => `<div class="new-badge">${b.icon} เหรียญใหม่: <b>${b.name}</b></div>`).join("")}
+        <div class="cel-btns">${hasNext ? `<button class="btn" id="celNext">ด่าน ${cel.i + 2} ▶</button>` : ""}<button class="btn alt" id="celAgain">เล่นซ้ำ</button></div>`;
+      document.body.appendChild(card);
+      const close = () => card.remove();
+      A.onLeave = close;
+      card.querySelector(".cel-x").onclick = close;
+      const nx = card.querySelector("#celNext"); if (nx) nx.onclick = () => { close(); stageIntro(cel.i + 1); };
+      card.querySelector("#celAgain").onclick = () => { close(); startStage(cel.i); };
+    }
   }
 
   function menuSheet() {
@@ -265,8 +311,13 @@
   const evBadge = () => !S ? "" : S.storm ? `⛈️ ${S.storm.got}/3 · ${S.storm.left}s` : S.chest ? "🎁" : S.fire ? `🔥 ${S.fire.got}/3` : S.xpMult > 1 ? "✨XP×2" : "";
   function refreshBar() {
     if (!S) return;
-    const el = document.querySelector(".stagebar");
-    if (el) el.outerHTML = barHTML();
+    const el = document.querySelector(".stagebar"); if (!el) return;
+    const h = "❤️".repeat(Math.max(S.hearts, 0)) + '<span class="lost">❤️</span>'.repeat(Math.max(0, S.maxHearts - S.hearts));
+    const hs = el.querySelector("#sHearts"); if (hs.dataset.v !== h) { hs.innerHTML = h; hs.dataset.v = h; }
+    el.querySelector("#sTime").textContent = S.left;
+    el.querySelector("#sTbar").style.width = Math.max(0, S.left / S.limit * 100) + "%";
+    el.querySelector("#sEv").textContent = evBadge();
+    el.classList.toggle("danger", S.left <= 15);
   }
 
   function startStage(i) {
@@ -284,6 +335,7 @@
       if (S && S.left <= 0) fail("time");
     }, 1000);
     const ctx = makeCtx({ diff: s.diff, topic: s.topic.id, passage: s.passage });
+    A.preload([...ctx.words, ...ctx.sentences]);
     ctx.answer = ok => onAnswer(ok);
     ctx.gate = (next, idx, n) => gate(next, idx, n);
     ctx.done = (score, total) => {
@@ -339,7 +391,7 @@
     if (ev === "chest") S.chest = true;
     if (ev === "fire") S.fire = { got: 0 };
     S.evLog.push(E.icon);
-    overlay(`<div class="ev-icon">${E.icon}</div><h2>${E.title}</h2><p>${E.text}</p>`, E.cls, "ลุยเลย!", next, 3200);
+    overlay(`<div class="ev-icon">${E.icon}</div><h2>${E.title}</h2><p>${E.text}</p>`, E.cls, "ลุยเลย!", next, 2600);
   }
 
   function onAnswer(ok) {
@@ -431,33 +483,9 @@
     const res = A.record({ kind: st.s.sk.g, diff: st.s.diff, score, total, stageKey: sKey(st.i), stars, xpMult: st.xpMult,
       key: `${A.me().level}:${st.s.diff}:${st.s.sk.g}:${st.s.sk.m || ""}` });
     if (st.xpBonus) { A.me().xp += st.xpBonus; A.save(); res.xp += st.xpBonus; }
-    const p = A.me(), lv = A.lvInfo(p.xp), hasNext = st.i + 1 < STAGE_N;
-    A.header(`ด่าน ${st.i + 1} สำเร็จ!`);
-    A.render(`
-      <div class="card center result pop-in">
-        <div class="mascot big cheer-loop">${A.MASCOT}</div>
-        <h2>ผ่านด่าน ${st.i + 1} แล้ว!</h2>
-        <div class="stars big-stars">${[0, 1, 2].map(k => `<span class="st ${k < stars ? "on" : ""}" style="animation-delay:${0.3 + k * 0.25}s">⭐</span>`).join("")}</div>
-        <div class="checks">
-          <div class="on">✔ ผ่านด่าน</div>
-          <div class="${lostH <= 1 ? "on" : ""}">${lostH <= 1 ? "✔" : "✖"} เสียหัวใจไม่เกิน 1 ดวง</div>
-          <div class="${timeRatio >= 0.3 ? "on" : ""}">${timeRatio >= 0.3 ? "✔" : "✖"} เหลือเวลา 30% ขึ้นไป (${st.left} วิ)</div>
-        </div>
-        <p>ตอบถูก ${st.correct} ข้อ${st.evLog.length ? " · อีเวนต์ " + st.evLog.join(" ") : ""}</p>
-        <div class="xp-gain">+${res.xp} XP${st.xpMult > 1 ? " (×2)" : ""}</div>
-        <div class="xpbar"><div style="width:${lv.cur / lv.need * 100}%"></div><span>Lv.${lv.lv} · ${lv.cur}/${lv.need}</span></div>
-        ${res.levelUp ? `<div class="levelup">🎉 เลเวลอัป! ตอนนี้เลเวล ${res.levelUp}</div>` : ""}
-        ${res.newBadges.map(b => `<div class="new-badge">${b.icon} ได้เหรียญใหม่: <b>${b.name}</b></div>`).join("")}
-      </div>
-      <div class="actions">
-        ${hasNext ? `<button class="btn big" id="next">ด่านถัดไป ➡</button>` : ""}
-        <button class="btn alt" id="again">🔁 เล่นอีกครั้ง</button>
-        <button class="btn alt" id="back">🗺️ แผนที่</button>
-      </div>`);
-    A.sfx("win"); A.confetti();
-    A.byId("again").onclick = () => startStage(st.i);
-    A.byId("back").onclick = home;
-    const nx = A.byId("next"); if (nx) nx.onclick = () => stageIntro(st.i + 1);
+    A.hush();
+    home({ celebrate: { i: st.i, stars, xp: res.xp, xpMult: st.xpMult, levelUp: res.levelUp, badges: res.newBadges,
+      h: lostH <= 1, t: timeRatio >= 0.3, unlocked: true } });
   }
 
 

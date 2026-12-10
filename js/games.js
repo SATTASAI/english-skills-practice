@@ -37,10 +37,10 @@
         matched++; A.byId("pairs").textContent = matched; setBar();
         [els[a], els[b]].forEach(e => e.classList.add("done"));
         A.sfx("ok"); A.react(true, `${cards[a].w.en} = ${cards[a].w.th}`); A.floatText("+1", els[b]);
-        if (matched === pairs) A.later(() => ctx.done(Math.round(pairs * Math.min(1, pairs * 1.75 / moves)), pairs), 900);
+        if (matched === pairs) A.later(() => ctx.done(Math.round(pairs * Math.min(1, pairs * 1.75 / moves)), pairs), 600);
       } else {
         lock = true;
-        A.later(() => { els[a].classList.remove("open"); els[b].classList.remove("open"); lock = false; }, 900);
+        A.later(() => { els[a].classList.remove("open"); els[b].classList.remove("open"); lock = false; }, 650);
       }
     });
   };
@@ -69,14 +69,14 @@
           }).join("")}
         </div>`, { i: r, n: rounds, info: `🎈 รอบ ${r + 1}/${rounds} · คะแนน ${score}` }));
       A.byId("play").onclick = () => A.speak(target.en);
-      A.later(() => A.speak(target.en), 250);
+      A.later(() => A.speak(target.en), 60);
       const bs = [...A.$app.querySelectorAll(".balloon")];
       const end = (ok, msg) => {
         if (over) return; over = true;
         if (ok) { score++; A.sfx("ok"); } else A.sfx("bad");
         A.react(ok, msg);
         bs.forEach(b => b.style.animationPlayState = "paused");
-        A.later(() => { r++; next(); }, ok ? 900 : 1800);
+        A.later(() => { r++; next(); }, ok ? 600 : 1300);
       };
       bs.forEach(b => {
         const o = opts[+b.dataset.k];
@@ -189,7 +189,7 @@
         }
         A.react(ok, ok ? (combo >= 3 ? `คอมโบ ${combo}! +2 วิ` : undefined) : `${t.en} = ${t.th}`);
         A.byId("qsc").textContent = score; A.byId("combo").textContent = combo;
-        A.later(ask, ok ? 450 : 1200);
+        A.later(ask, ok ? 280 : 900);
       });
     };
     A.render(`

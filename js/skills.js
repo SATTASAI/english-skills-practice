@@ -7,7 +7,7 @@
   function bindPlay(text, auto = true) {
     A.byId("play").onclick = () => A.speak(text);
     const s = A.byId("slow"); if (s) s.onclick = () => A.speak(text, true);
-    if (auto) A.later(() => A.speak(text), 350);
+    if (auto) A.later(() => A.speak(text), 60);
   }
   const hooks = ctx => [ctx.gate || ((f) => f()), ctx.answer || (() => {})];
   const fb = (ok, msg) => { const f = A.byId("fb"); if (f) { f.className = "feedback " + (ok ? "ok" : "bad"); f.textContent = msg; } };
@@ -34,7 +34,7 @@
           <div class="feedback" id="fb"></div>
         </div>
         <div class="choices ${isWord ? (nChoice > 4 ? "three" : "") : "one-col"}">
-          ${opts.map((o, k) => `<button class="choice ${isWord ? "pic" : ""} pop-in" style="animation-delay:${k * 60}ms" data-k="${k}">${isWord ? A.img(o) : esc(o.en)}</button>`).join("")}
+          ${opts.map((o, k) => `<button class="choice ${isWord ? "pic" : ""} pop-in" style="animation-delay:${k * 25}ms" data-k="${k}">${isWord ? A.img(o) : esc(o.en)}</button>`).join("")}
         </div>`, { i, n: qs.length, info: `ข้อ ${i + 1}/${qs.length}` }));
       bindPlay(target.en);
       let done = false;
@@ -45,7 +45,7 @@
         if (ok) { score++; A.sfx("ok"); A.floatText("+1", b); fb(true, `${target.en} = ${target.th}`); }
         else { A.sfx("bad"); A.$app.querySelectorAll(".choice")[opts.indexOf(target)].classList.add("ok"); fb(false, `คำตอบคือ ${target.en} (${target.th})`); A.speak(target.en); }
         A.react(ok); ans(ok);
-        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 1300 : 2300);
+        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 650 : 1500);
       });
     };
     next();
@@ -192,13 +192,13 @@
           ${typing ? `<button class="btn alt" id="hint">💡 ใบ้</button><button class="btn" id="check">✔ ตรวจ</button>` : `<button class="btn alt" id="clear">↩ ล้าง</button>`}
         </div>`, { i, n: qs.length, info: `ข้อ ${i + 1}/${qs.length}` }));
       A.byId("play").onclick = () => A.speak(item.en);
-      A.later(() => A.speak(item.en), 350);
+      A.later(() => A.speak(item.en), 60);
       const finish = ok => {
         done = true;
         if (ok) { score += wrong === 0 ? 1 : 0.5; A.sfx("ok"); fb(true, `ถูกต้อง! ${item.en}`); }
         else { A.sfx("bad"); fb(false, `คำที่ถูกคือ ${item.en}`); }
         A.react(ok); A.speak(item.en); ans(ok);
-        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 1300 : 2400);
+        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 800 : 1700);
       };
       const wrongTry = reset => {
         wrong++; A.sfx("bad");
@@ -290,7 +290,7 @@
         if (ok) { score += wrong === 0 ? 1 : 0.5; A.sfx("ok"); fb(true, "ถูกต้อง!"); }
         else { A.sfx("bad"); fb(false, `ประโยคที่ถูก: ${item.en}`); }
         A.react(ok); A.speak(item.en); ans(ok);
-        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 1500 : 2800);
+        A.later(() => { i++; gate(next, i, qs.length); }, ok ? 1000 : 2000);
       };
       tiles.forEach(t => t.onclick = () => {
         if (done || placed.includes(+t.dataset.i) || placed.length >= parts.length) return;
