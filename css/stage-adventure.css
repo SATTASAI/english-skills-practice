@@ -329,7 +329,6 @@ body:not(:has(.advmap)) .type-dock .muted {color:#fff0cb;}
 }
 /* Theme icons keep original text in the accessibility tree and do not intercept input. */
 .rpg-symbol {display:inline-flex;position:relative;align-items:center;justify-content:center;width:1.08em;height:1.08em;vertical-align:-.16em;line-height:1;flex:none;pointer-events:none;}
-.rpg-symbol svg {display:block;width:100%;height:100%;overflow:visible;pointer-events:none;}
 .rpg-symbol .rpg-original {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;}
 .rpg-symbol[data-kind="heart"] {color:#df3d4b;}
 .rpg-symbol[data-kind="heart-empty"] {color:#b6aa92;}
@@ -362,6 +361,17 @@ body .sheet button > span:first-child:not(.rpg-symbol) {min-height:44px;}
 body .topbar button:focus-visible,body .sheet button:focus-visible {outline:3px solid #ffe29b;outline-offset:2px;}
 
 /* Existing map SVG positioning targets the road; nested icon artwork stays in its medal. */
-.advmap .rpg-symbol svg {position:static;inset:auto;z-index:auto;width:100%;height:100%;}
 .advmap .node .nico .rpg-symbol {vertical-align:middle;}
 body:has(.advmap) .adv-top .menu-btn {min-height:44px;min-width:44px;}
+
+/* Transparent raster item sprites (9 columns x 8 rows), no SVG icons. */
+.rpg-symbol .rpg-raster {display:block;width:100%;height:100%;flex:none;pointer-events:none;}
+.rpg-atlas {background-image:url('../assets/rpg-icon-atlas.webp?v=1');background-size:900% 800%;background-repeat:no-repeat;}
+.rpg-symbol .rpg-illustration {object-fit:contain;border-radius:0;box-shadow:none;background:none;}
+.rpg-symbol {width:1.26em;height:1.26em;vertical-align:-.24em;}
+.advmap .node .nico .rpg-symbol {width:1.38em;height:1.38em;}
+.advmap .node .nlock {display:block;width:38px;height:38px;margin:0;border:0;border-radius:0;box-shadow:none;background: url('../assets/rpg-icon-atlas.webp?v=1') 62.5% 57.14285714285714% / 900% 800% no-repeat;}
+.advmap .node .nlock::before {content:none;}
+.advmap .node .nstars i,.advmap .node .nstars i.on,.cel-stars i,.cel-stars i.on {clip-path:none;background:url('../assets/rpg-icon-atlas.webp?v=1') 50% 57.14285714285714% / 900% 800% no-repeat;}
+.advmap .node .nstars i:not(.on),.cel-stars i:not(.on) {filter:grayscale(1);opacity:.6;}
+.adv-top .adv-stat b::before {content:"";display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.15em;background:url('../assets/rpg-icon-atlas.webp?v=1') 50% 57.14285714285714% / 900% 800% no-repeat;}
