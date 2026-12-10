@@ -27,8 +27,10 @@
   function makeCtx({ diff, topic, passage }) {
     const L = A.L(), n = A.DIFFS[diff].n;
     const t = L.topics.find(x => x.id === topic);
-    let sentences = L.sentences.filter(s => s.d === n);
-    if (sentences.length < 6) sentences = L.sentences.filter(s => Math.abs(s.d - n) <= 1);
+    // ประโยคแต่ง + ประโยคแม่แบบจากคำในหมวดของด่าน
+    const base = [...L.sentences, ...(t ? (L.genSentences || []).filter(s => s.topic === t.id) : [])];
+    let sentences = base.filter(s => s.d === n);
+    if (sentences.length < 6) sentences = base.filter(s => Math.abs(s.d - n) <= 1);
     return { diff, words: t ? t.words : L.words, allWords: L.words, sentences, allSentences: L.sentences, passage, topicName: t ? t.name : "ทุกหมวด" };
   }
   function launch(act, opts, after) {
@@ -120,9 +122,9 @@
 
 
   // ---------- หน้าแรก = แผนที่ผจญภัย ----------
-  // เส้นทางเดียว 30 ด่าน: 1–10 ง่าย, 11–20 กลาง, 21–30 ยาก · โซนละ 3 ด่านตามหมวดคำศัพท์
-  const STAGE_N = 30;
-  A.STAGE_COUNT = STAGE_N;
+  // เส้นทางไม่สิ้นสุด: 1–10 ง่าย, 11–20 กลาง, 21–30 ยาก, 31+ ช่วงตำนาน (ยากขึ้นเรื่อย ๆ) · โซนละ 3 ด่านตามหมวดคำศัพท์
+  const BASE_N = 30;
+  A.STAGE_COUNT = BASE_N;
   const SKILL_CYCLE = [
     { g: "listen", m: "word", icon: "🎧", name: "ฟังคำศัพท์", skill: "ฟัง", per: 12 },
     { g: "spell", icon: "✍️", name: "สะกดคำ", skill: "เขียน", per: 22 },
@@ -137,6 +139,7 @@
     { g: "wordsearch", icon: "🔍", name: "หาคำศัพท์" }
   ];
   const bandOf = i => i < 10 ? "easy" : i < 20 ? "medium" : "hard";
+  const legend = i => Math.max(0, i - 29); // ระดับความโหดหลังด่าน 30
   const sKey = i => `${A.me().level}:m:${i}`;
   const starsAt = i => A.me().stages[sKey(i)] || 0;
   const isOpen = i => i === 0 || starsAt(i - 1) >= 1;
@@ -160,6 +163,8 @@
     A.idle(() => A.preload([...A.L().words, ...A.L().sentences, ...A.L().passages]));
     endStage(); A.hush(); A.header("English Adventure");
     const lv = A.lvInfo(p.xp), L = A.L();
+    let first = 0; while (starsAt(first) >= 1) first++;
+    const STAGE_N = Math.max(BASE_N, Math.ceil((first + 6) / 10) * 10); // แสดงล่วงหน้าอย่างน้อย 5 ด่าน
     const gap = 104, H = STAGE_N * gap + 140;
     const pts = [...Array(STAGE_N).keys()].map(i => ({ x: 50 + Math.sin(i * 0.95) * 28, y: H - 80 - i * gap }));
     const path = pts.map((q, i) => i ? `C${pts[i - 1].x} ${pts[i - 1].y - gap / 2} ${q.x} ${q.y + gap / 2} ${q.x} ${q.y}` : `M${q.x} ${q.y}`).join(" ");
@@ -178,7 +183,7 @@
       </div>
       <div class="adv-sub">
         <div class="seg small" id="lvseg">${Object.values(A.levels).map(x => `<button data-lv="${x.key}" class="${x.key === p.level ? "on" : ""}">${x.name}</button>`).join("")}</div>
-        <span class="muted small">ผ่านแล้ว ${done}/${STAGE_N} ด่าน</span>
+        <span class="muted small">ผ่านแล้ว ${done} ด่าน</span>
       </div>
       <div class="advmap" style="height:${H}px">
         <div class="band b-hard" style="top:0;height:${H - 80 - 19.5 * gap}px"></div>
@@ -186,6 +191,7 @@
         <div class="band b-easy" style="top:${H - 80 - 9.5 * gap}px;bottom:0"></div>
         <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none"><path class="road-edge" d="${path}"/><path class="road" d="${path}"/><path class="road-dash" d="${path}"/></svg>
         ${[0, 10, 20].map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">${A.DIFFS[bandOf(k)].icon} ${["ช่วงง่าย", "ช่วงกลาง", "ช่วงยาก"][k / 10]}</div>`).join("")}
+        ${[...Array(STAGE_N).keys()].filter(k => k >= 30 && k % 10 === 0).map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">👑 ช่วงตำนาน ${k / 10 - 2}</div>`).join("")}
         ${[...Array(STAGE_N).keys()].filter(i => i % 3 === 0).map(i => {
           const t = stageInfo(i).topic, side = pts[i].x > 50 ? "left" : "right";
           return `<div class="zone ${side}" style="top:${pts[i].y - 30}px">${A.img(t.cover, "zimg")}<span>${t.name}</span></div>`;
@@ -235,7 +241,7 @@
     }, 900);
     function showCard() {
       A.confetti();
-      const lv = A.lvInfo(p.xp), hasNext = cel.i + 1 < STAGE_N;
+      const lv = A.lvInfo(p.xp), hasNext = true;
       const card = document.createElement("div");
       card.className = "cel-card pop-up";
       card.innerHTML = `
@@ -282,7 +288,7 @@
   // ---------- ด่าน: อินโทร ----------
   const limitOf = s => {
     const n = s.sk.g === "read" ? s.passage.questions.length : s.sk.g === "listen" && s.sk.m === "word" ? 8 : s.sk.g === "spell" ? 8 : 6;
-    const mult = { easy: 1.35, medium: 1.1, hard: 0.9 }[s.diff];
+    const mult = { easy: 1.35, medium: 1.1, hard: 0.9 }[s.diff] * Math.max(0.65, 1 - legend(s.i) * 0.01); // หลังด่าน 30 เวลาลดลงเรื่อย ๆ
     return Math.round((n * s.sk.per + (s.sk.g === "read" ? 60 : 0)) * mult / 5) * 5;
   };
   function stageIntro(i) {
@@ -378,7 +384,7 @@
       S.plan[mid] = "mini";
       const kinds = A.shuffle(["storm", "chest", "fire"]);
       const slots = A.shuffle([...Array(n - 1).keys()].map(k => k + 1).filter(k => k !== mid));
-      const count = S.s.diff === "hard" || S.s.boss ? 2 : 1;
+      const count = legend(S.s.i) >= 20 ? 3 : S.s.diff === "hard" || S.s.boss ? 2 : 1;
       slots.slice(0, count).forEach((k, j) => S.plan[k] = kinds[j]);
     }
     const ev = S.plan[idx];

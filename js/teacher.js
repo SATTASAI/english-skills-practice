@@ -99,7 +99,7 @@
         </div>
       </div>
       <div class="kpis">
-        <div class="kpi"><small>ด่านเฉลี่ย</small><b>${ps.length ? (ps.reduce((a, p) => a + p.stage_max, 0) / ps.length).toFixed(1) : "-"}<span>/30</span></b></div>
+        <div class="kpi"><small>ด่านเฉลี่ย</small><b>${ps.length ? (ps.reduce((a, p) => a + p.stage_max, 0) / ps.length).toFixed(1) : "-"}<span> ด่าน</span></b></div>
         <div class="kpi"><small>เล่นใน 7 วัน</small><b>${ps.filter(p => p.last_seen && Date.now() - new Date(p.last_seen) < 7 * 864e5).length}<span>/${ps.length}</span></b></div>
         ${SK.map(([k, n, col]) => `<div class="kpi"><small>${n} เฉลี่ย</small><b style="color:${col}">${avg(k) ?? "-"}${avg(k) != null ? "<span>%</span>" : ""}</b></div>`).join("")}
       </div>
@@ -111,7 +111,7 @@
           <thead><tr><th>นักเรียน</th><th>ด่าน</th><th>ดาว</th><th>Lv</th>${SK.map(([, n]) => `<th>${n}</th>`).join("")}<th>เล่นล่าสุด</th></tr></thead>
           <tbody>${ps.map(p => `<tr data-id="${esc(p.id)}">
             <td><span class="pav">${esc(p.avatar)}</span>${esc(p.name)}</td>
-            <td><span class="stage-pill">${p.stage_max}/30</span></td><td>★ ${p.stars}</td><td>${p.lv}</td>
+            <td><span class="stage-pill">${p.stage_max}</span></td><td>★ ${p.stars}</td><td>${p.lv}</td>
             ${SK.map(([k, , col]) => `<td>${bar(p.skills[k]?.avg, col)}</td>`).join("")}
             <td class="muted small">${ago(p.last_seen)}</td></tr>`).join("")}</tbody></table></div>`
           : `<p class="muted center">ยังไม่มีนักเรียนเข้าห้องนี้ ให้นักเรียนใส่รหัส <b>${esc(c.code)}</b> ในเกม</p>`}
@@ -145,7 +145,7 @@
       <div class="crumb"><button class="linkbtn" id="back">← ${esc(cls.name)}</button></div>
       <div class="card class-head">
         <div class="phead"><span class="pav big">${esc(p.avatar)}</span><div><h2>${esc(p.name)}</h2>
-          <p class="muted small">${LV[p.level] || ""} · เลเวล ${p.lv} · ${p.xp} XP · ★ ${p.stars} · ผ่าน ${p.stage_max}/30 ด่าน · เล่นล่าสุด ${ago(p.last_seen)}</p></div></div>
+          <p class="muted small">${LV[p.level] || ""} · เลเวล ${p.lv} · ${p.xp} XP · ★ ${p.stars} · ผ่าน ${p.stage_max} ด่าน · เล่นล่าสุด ${ago(p.last_seen)}</p></div></div>
       </div>
       <div class="kpis">
         ${SK.map(([k, n, col]) => `<div class="kpi"><small>${n} (${(sk[k] || []).length} ครั้ง)</small><b style="color:${col}">${avgOf(k) ?? "-"}${avgOf(k) != null ? "<span>%</span>" : ""}</b></div>`).join("")}
