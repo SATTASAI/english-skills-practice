@@ -354,3 +354,9 @@ body:not(:has(.advmap)) .type-dock .muted {color:#fff0cb;}
 body .sheet button > span {overflow:hidden;}
 body .topbar .icon-btn {min-width:40px;min-height:40px;}
 @media(prefers-reduced-motion:reduce){.rpg-symbol {transition:none;}}
+
+/* Keep narrow screen status rows and icon-only menu controls legible. */
+body:not(:has(.advmap)) .stats.one div b {white-space:normal;text-align:right;overflow-wrap:anywhere;min-width:0;}
+body:not(:has(.advmap)) .profile-card .grow {min-width:0;overflow-wrap:anywhere;}
+body .sheet button > span:first-child:not(.rpg-symbol) {min-height:44px;}
+body .topbar button:focus-visible,body .sheet button:focus-visible {outline:3px solid #ffe29b;outline-offset:2px;}
