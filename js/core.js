@@ -286,6 +286,7 @@
   // ---------- ส่วนหัว ----------
   A.header = title => {
     A.byId("title").textContent = title;
+    document.body.toggleAttribute("data-adventure-stage", /^ด่าน\s+\d+/.test(title) || title.includes("โบนัส:"));
     const p = A.me(), chip = A.byId("player");
     if (!p) { chip.innerHTML = ""; return; }
     const lv = A.lvInfo(p.xp);

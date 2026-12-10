@@ -1,0 +1,194 @@
+/* RPG stage interface — presentation only, without modifying the game engine. */
+body[data-adventure-stage] {
+  --ink:#37291e; --muted:#68533d; --line:#cba76b; --ok:#17603c; --bad:#a52d24;
+  --primary:#285e87; --primary-d:#183951; --bg1:#172e3c; --bg2:#193c37;
+  --card:#fff5dc; --gold:#f3c653;
+  background:linear-gradient(180deg,rgba(13,31,44,.68),rgba(18,43,38,.82)),url('../assets/adventure-landscape.webp') center center / cover fixed;
+  color:#fff2cf;
+}
+body[data-adventure-stage] .bg-deco {display:none;}
+body[data-adventure-stage] .topbar {
+  color:#fff2d0;background:linear-gradient(180deg,#315d83,#152f50);
+  border-bottom:2px solid #e3b75e;box-shadow:0 4px 12px #101b2b99;
+  gap:8px;
+}
+body[data-adventure-stage] .topbar h1 {
+  color:#fff0c6;font-weight:700;line-height:1.45;
+  text-shadow:0 2px 2px #101b2d;
+}
+body[data-adventure-stage] .topbar .icon-btn,
+body[data-adventure-stage] .player-chip {
+  background:linear-gradient(#fff2ce,#d9ae65);color:#38291d;
+  border:2px solid #c49342;border-radius:12px;
+  box-shadow:inset 0 0 0 1px #fff4cb,0 2px 0 #795027;
+}
+body[data-adventure-stage] main {
+  max-width:680px; padding-top:12px;
+}
+body[data-adventure-stage] .card,
+body[data-adventure-stage] .ws-grid {
+  color:#37291e;background:radial-gradient(ellipse at 50% 20%,#fffaf0,#f8e8c6 75%,#e9cca0);
+  border:2px solid #ba8b43;border-radius:20px;
+  box-shadow:inset 0 0 0 3px #fff6da,inset 0 0 0 5px #d6b783,0 4px 0 #835b30,0 10px 24px #0b1e2b66;
+}
+body[data-adventure-stage] .card > h2,
+body[data-adventure-stage] .prompt {color:#263f54;font-weight:700;}
+body[data-adventure-stage] .card .muted,
+body[data-adventure-stage] .card .th,
+body[data-adventure-stage] .card .heard {color:#6b543d;}
+body[data-adventure-stage] .card .prompt {font-size:clamp(1.5rem,6vw,2rem);}
+body[data-adventure-stage] .card .big-pic {
+  padding:8px;background:radial-gradient(ellipse,#fffdf5 35%,#f1dba9 100%);
+  border:2px solid #c59b51;border-radius:18px;
+  box-shadow:inset 0 0 0 3px #fff7df,0 4px 10px #63462633;
+}
+body[data-adventure-stage] .card .big-pic.cover {padding:5px;}
+body[data-adventure-stage] .stage-intro {padding:16px 14px;}
+body[data-adventure-stage] .stage-intro > .muted:first-child {
+  display:table;margin:0 auto 14px;padding:5px 16px;border-radius:10px;
+  background:linear-gradient(#355f80,#203957);color:#fff2cd;
+  border:1px solid #d3a855;font-weight:600;box-shadow:0 2px 0 #8a6433;
+}
+body[data-adventure-stage] .stage-intro > .big-pic {
+  width:clamp(120px,38vw,190px);height:clamp(120px,38vw,190px);
+  margin:6px auto 14px;
+}
+body[data-adventure-stage] .stage-intro h2 {font-size:clamp(1.35rem,5.4vw,1.8rem);}
+body[data-adventure-stage] .stage-intro .rules {gap:10px;margin:14px 0;}
+body[data-adventure-stage] .rules > div {
+  min-width:0;background:linear-gradient(145deg,#fff9e8,#eddbb4);
+  border:1px solid #c4a16c;border-radius:12px;
+  box-shadow:inset 0 0 0 1px #fff7de,0 2px 0 #c7a875;
+  padding:9px 10px;
+}
+body[data-adventure-stage] .rules > div b {color:#4b3724;}
+body[data-adventure-stage] .rules small {color:#6b543d;overflow-wrap:anywhere;}
+body[data-adventure-stage] .stars {filter:drop-shadow(0 2px 1px #87591f55);}
+body[data-adventure-stage] .stars .dim {opacity:.42;}
+body[data-adventure-stage] .btn,
+body:has(.advmap) .cel-card .btn {
+  min-height:44px;border:2px solid #d2aa58;
+  border-radius:13px;font-weight:700;
+  background:linear-gradient(#3979a4,#24496d);
+  color:#fff5db;text-shadow:0 1px 2px #0d2539;
+  box-shadow:inset 0 0 0 1px #f5d99a66,0 3px 0 #132a41,0 5px 10px #13283b44;
+}
+body[data-adventure-stage] .btn.alt,
+body:has(.advmap) .cel-card .btn.alt {
+  background:linear-gradient(#fff4d6,#debc7d);color:#49321c;text-shadow:none;
+  box-shadow:inset 0 0 0 1px #fff9de,0 3px 0 #946534;
+}
+body[data-adventure-stage] .stage-intro + .actions #go,
+body[data-adventure-stage] .actions #retry {
+  background:linear-gradient(#368f61,#195c40);
+  border-color:#edcb74;box-shadow:inset 0 0 0 1px #fff1b277,0 3px 0 #163f2d,0 0 15px #f9da6455;
+}
+body[data-adventure-stage] .btn.mic {
+  background:linear-gradient(#d67b39,#a34725);color:#fff8e9;
+  box-shadow:inset 0 0 0 1px #f9d0a477,0 3px 0 #74341c;
+}
+body[data-adventure-stage] .btn.mic.rec {background:linear-gradient(#db4d44,#a52627);}
+body[data-adventure-stage] .btn:active,
+body:has(.advmap) .cel-card .btn:active {transform:translateY(2px);box-shadow:none;}
+body[data-adventure-stage] button:focus-visible,
+body[data-adventure-stage] input:focus-visible {outline:3px solid #168dc4;outline-offset:3px;}
+body[data-adventure-stage] .stagebar {
+  top:calc(60px + env(safe-area-inset-top));padding:7px 9px;gap:7px;
+  background:linear-gradient(#2b4b64,#172e43);color:#fff2d2;
+  border:2px solid #cba351;border-radius:12px;box-shadow:0 3px 0 #7b542a,0 5px 10px #101e2e66;
+}
+body[data-adventure-stage] .stagebar .hearts {letter-spacing:-1px;filter:drop-shadow(0 2px 1px #351e1c);}
+body[data-adventure-stage] .stagebar .tbar {
+  min-width:24px;height:13px;background:#0d1e2c;border:1px solid #a78b58;
+  box-shadow:inset 0 2px 3px #08141e;
+}
+body[data-adventure-stage] .stagebar .tbar div {background:linear-gradient(#a5edac,#38a46c 55%,#198754);box-shadow:inset 0 0 0 1px #fff9ce66;}
+body[data-adventure-stage] .stagebar.danger .tbar div {background:linear-gradient(#ffb46b,#d54937);}
+body[data-adventure-stage] .stagebar .tnum {font-size:1rem;color:#fff1c4;}
+body[data-adventure-stage] .stagebar .tnum::after {content:"s";font-size:.68em;margin-left:2px;}
+body[data-adventure-stage] .stagebar.danger .tnum {color:#ffc0a4;}
+body[data-adventure-stage] .stagebar .sev:empty {display:none;}
+body[data-adventure-stage] .hud {
+  top:calc(60px + env(safe-area-inset-top));background:linear-gradient(#203d52f5,#172f3ce8);
+  border:1px solid #b88f49;border-radius:10px;padding:7px 10px;margin:0 0 12px;
+  box-shadow:0 3px 8px #101e2b44;
+}
+body[data-adventure-stage] .stagebar + .hud {top:calc(111px + env(safe-area-inset-top));}
+body[data-adventure-stage] .hud-info {color:#fff0cc;font-weight:600;}
+body[data-adventure-stage] .progress {height:11px;background:#0e2132;border:1px solid #a88c52;}
+body[data-adventure-stage] .progress > div {background:linear-gradient(#ffe194,#d59b34);box-shadow:0 0 8px #eeca6555;}
+body[data-adventure-stage] .progress.timer > div {background:linear-gradient(#ffb177,#d55a3f);}
+body[data-adventure-stage] .choice {
+  background:linear-gradient(150deg,#fffdf2,#f0dfb8);color:#37291e;
+  border:2px solid #c5a15f;border-radius:15px;box-shadow:0 3px 0 #896032,0 5px 8px #172e3f55;
+}
+body[data-adventure-stage] .choice.ok {background:#def3dc;border-color:#21874a;color:#184c2d;}
+body[data-adventure-stage] .choice.bad {background:#ffe2d8;border-color:#bd4a35;color:#8b2d24;}
+body[data-adventure-stage] .type-input {background:#fffbef;border:2px solid #b98e50;color:#38291c;box-shadow:inset 0 2px 4px #a7865422;}
+body[data-adventure-stage] .type-input::placeholder {color:#87715a;}
+body[data-adventure-stage] .slot {color:#fff0c5;border-color:#d3ac61;text-shadow:0 1px 1px #26313a;}
+body[data-adventure-stage] .card .slot {color:#38291c;text-shadow:none;}
+body[data-adventure-stage] .slot.word {background:#f4dfb1;color:#37291e;text-shadow:none;}
+body[data-adventure-stage] .tile {background:linear-gradient(#fff4d2,#dfbc78);color:#48321d;border:1px solid #c29349;box-shadow:0 3px 0 #8b6030;}
+body[data-adventure-stage] .feedback.ok {color:#17603c;}
+body[data-adventure-stage] .feedback.bad {color:#a52d24;}
+body[data-adventure-stage] .passage .w.hl {background:#ffdf77;}
+body[data-adventure-stage] .warn {background:#fff0cc;color:#68451b;border:1px solid #cb9d49;}
+body[data-adventure-stage] .bubble {background:#fff2d1;color:#4d3724;border:1px solid #c8a052;}
+body[data-adventure-stage] .mascot-wrap .mascot {filter:drop-shadow(0 3px 4px #0b1b24aa);}
+body[data-adventure-stage] .mem .back {background:linear-gradient(135deg,#325a81,#172c47);border:2px solid #c8a35d;box-shadow:0 3px 0 #946734;}
+body[data-adventure-stage] .mem .front {background:#fff2d1;border:1px solid #d4b47c;color:#38291e;}
+body[data-adventure-stage] .mem.done .front {background:#dff3d9;border-color:#6aa46c;}
+body[data-adventure-stage] .sky {background:linear-gradient(#315e8399,#a0c8b999),url('../assets/adventure-landscape.webp') center / cover;border:2px solid #c9a45c;}
+body[data-adventure-stage] .field {background:linear-gradient(180deg,#18365099,#285b4dbb),url('../assets/adventure-landscape.webp') center / cover;border:2px solid #c9a45c;}
+body[data-adventure-stage] .drop {background:#fff3d2;color:#392c1e;border:1px solid #c7a061;}
+body[data-adventure-stage] .type-dock {background:linear-gradient(0deg,#183244 75%,transparent);}
+body[data-adventure-stage] .ws-cell {background:#f4e1b9;color:#43321f;}
+body[data-adventure-stage] .ws-cell.sel {background:#f0c854;}
+body[data-adventure-stage] .ws-cell.found {color:#fff;}
+body[data-adventure-stage] .ws-item {background:#fff1cc;color:#3d2b1c;border:1px solid #c9a162;}
+body[data-adventure-stage] .ev-wrap {background:#071b2bd1;}
+body[data-adventure-stage] .ev-card,
+body:has(.advmap) .cel-card {
+  color:#3d2b1c;background:radial-gradient(ellipse,#fff8e1,#e8c58e);
+  border:3px solid #d0a052;border-radius:20px;
+  box-shadow:inset 0 0 0 3px #fff0bd,0 6px 0 #825727,0 14px 30px #09192688;
+}
+body[data-adventure-stage] .ev-card p {color:#654b32;}
+body[data-adventure-stage] .ev-storm {border-top-color:#7d8bd0;}
+body[data-adventure-stage] .ev-chest {border-top-color:#f8d477;}
+body[data-adventure-stage] .ev-fire {border-top-color:#de7339;}
+body[data-adventure-stage] .ev-mini {border-top-color:#4f9d76;}
+body:has(.advmap) .cel-card .cel-checks {color:#684d30;}
+body:has(.advmap) .cel-card .cel-x {background:#e4c38b;color:#4b3620;}
+@media(max-width:420px){
+  body[data-adventure-stage] .topbar{padding-left:9px;padding-right:9px;gap:6px;}
+  body[data-adventure-stage] .topbar .icon-btn{padding:5px 8px;}
+  body[data-adventure-stage] .topbar h1{font-size:.94rem;}
+  body[data-adventure-stage] main{padding:10px 10px 90px;}
+  body[data-adventure-stage] .card{padding:14px 12px;}
+  body[data-adventure-stage] .rules>div{padding:8px;}
+}
+@media(max-height:760px){
+  body[data-adventure-stage] .stage-intro>.big-pic{width:112px;height:112px;margin-bottom:8px;}
+  body[data-adventure-stage] .stage-intro .rules{margin:8px 0;gap:7px;}
+  body[data-adventure-stage] .stage-intro>.muted:first-child{margin-bottom:8px;}
+}
+
+/* Preserve distinct feedback states and contrast outside the parchment panels. */
+body[data-adventure-stage] main > .muted,
+body[data-adventure-stage] main > .feedback:not(.ok):not(.bad) {color:#fff2cf;}
+body[data-adventure-stage] main > .feedback.ok {color:#b5efb0;}
+body[data-adventure-stage] main > .feedback.bad {color:#ffd0bc;}
+body[data-adventure-stage] .ws-cell.found {color:#fff;background:#286e50;}
+body[data-adventure-stage] .ws-cell.found.f0 {background:#a93439;}
+body[data-adventure-stage] .ws-cell.found.f1 {background:#2459a8;}
+body[data-adventure-stage] .ws-cell.found.f2 {background:#227651;}
+body[data-adventure-stage] .ws-cell.found.f3 {background:#7545aa;}
+body[data-adventure-stage] .ws-cell.found.f4 {background:#9e4f17;}
+body[data-adventure-stage] .ws-cell.found.f5 {background:#a43b70;}
+body[data-adventure-stage] .ws-cell.miss {background:#ffd0d6;}
+body[data-adventure-stage] .ws-cell.reveal:not(.found) {background:#ffe9a8;}
+body[data-adventure-stage] .drop.burst {background:#e3f8ee;}
+body[data-adventure-stage] .drop.splat {background:#ffe0e4;}
+@media(max-width:720px){body[data-adventure-stage]{background-attachment:scroll;}}
