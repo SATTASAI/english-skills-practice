@@ -95,29 +95,27 @@
     { id: "read", icon: "📖", name: "หนอนหนังสือ", desc: "อ่านเรื่อง 5 ครั้ง", ok: p => (p.plays.read || 0) >= 5 },
     { id: "write", icon: "✍️", name: "นักเขียนน้อย", desc: "เล่นฝึกเขียน 5 ครั้ง", ok: p => ((p.plays.spell || 0) + (p.plays.order || 0)) >= 5 },
     { id: "games", icon: "🎮", name: "เซียนมินิเกม", desc: "เล่นมินิเกมครบทั้ง 5 เกม", ok: p => ["memory", "balloon", "falling", "quiz", "wordsearch"].every(g => p.plays[g]) },
-    { id: "w1", icon: "🥉", name: "ผ่านโลกง่าย", desc: "ผ่านทุกด่านโลกง่าย", ok: p => worldDone(p, "easy") },
-    { id: "w2", icon: "🥈", name: "ผ่านโลกกลาง", desc: "ผ่านทุกด่านโลกกลาง", ok: p => worldDone(p, "medium") },
-    { id: "w3", icon: "🥇", name: "ผ่านโลกยาก", desc: "ผ่านทุกด่านโลกยาก", ok: p => worldDone(p, "hard") },
+    { id: "w1", icon: "🥉", name: "นักผจญภัย", desc: "ผ่านด่าน 10", ok: p => worldDone(p, "easy") },
+    { id: "w2", icon: "🥈", name: "นักผจญภัยตัวจริง", desc: "ผ่านด่าน 20", ok: p => worldDone(p, "medium") },
+    { id: "w3", icon: "🥇", name: "ยอดนักผจญภัย", desc: "ผ่านด่าน 30", ok: p => worldDone(p, "hard") },
     { id: "lv5", icon: "🚀", name: "เลเวล 5", desc: "ไปถึงเลเวล 5", ok: p => A.lvInfo(p.xp).lv >= 5 },
     { id: "lv10", icon: "👑", name: "เลเวล 10", desc: "ไปถึงเลเวล 10", ok: p => A.lvInfo(p.xp).lv >= 10 }
   ];
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  // ผ่านด่านสุดท้ายของช่วงง่าย (10) / กลาง (20) / ยาก (30) ในช่วงชั้นใดก็ได้
   function worldDone(p, diff) {
-    return Object.keys(A.levels).some(lv => {
-      const n = A.STAGES.length;
-      for (let i = 0; i < n; i++) if (!(p.stages[`${lv}:${diff}:${i}`] >= 1)) return false;
-      return true;
-    });
+    const last = { easy: 9, medium: 19, hard: 29 }[diff];
+    return Object.keys(A.levels).some(lv => (p.stages[`${lv}:m:${last}`] || 0) >= 1);
   }
 
   // บันทึกผลหนึ่งรอบ คืนค่า {xp, levelUp, newBadges, stars}
-  A.record = ({ kind, key, stageKey, score, total, diff }) => {
+  A.record = ({ kind, key, stageKey, score, total, diff, stars: starsOverride, xpMult = 1 }) => {
     const p = A.me();
     const pct = total ? Math.round((score / total) * 100) : 0;
-    const stars = A.starsFor(pct);
+    const stars = starsOverride ?? A.starsFor(pct);
     const mult = A.DIFFS[diff]?.n || 1;
     const before = A.lvInfo(p.xp).lv;
-    const xp = Math.round(score * 4 * mult + stars * 10);
+    const xp = Math.round((score * 4 * mult + stars * 10) * xpMult);
     p.xp += xp;
     p.plays[kind] = (p.plays[kind] || 0) + 1;
     if (pct === 100) p.perfect = true;
@@ -292,6 +290,7 @@
 
   // โครงหน้าจอเกม: แถบความคืบหน้า + มาสคอต
   A.shell = (inner, { i = 0, n = 1, info = "" } = {}) => `
+    ${A.stageBar ? A.stageBar() : ""}
     <div class="hud">
       <div class="progress"><div style="width:${(i / n) * 100}%"></div></div>
       <div class="hud-info">${info}</div>
