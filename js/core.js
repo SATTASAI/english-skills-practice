@@ -283,6 +283,9 @@
 
   // ---------- จับเสียงพูด ----------
   A.SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // อัดเสียงเองได้ (ทุกเครื่องใช้ทางนี้: ถอดคำในเครื่อง หรือส่งเซิร์ฟเวอร์) · ไม่ได้ค่อยใช้ระบบจับเสียงของเบราว์เซอร์
+  A.canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+  A.canListen = A.canRec || !!A.SR;
   const NUM = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
   const norm = s => s.toLowerCase().replace(/[’']/g, "").replace(/\b(\d+)\b/g, (m, d) => NUM[+d] ?? d)
     .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
@@ -341,31 +344,64 @@
   // ฟังหนึ่งครั้ง: แสดงคำที่ได้ยินระหว่างพูด หยุดเองเมื่อได้ผลหรือครบเวลา
   // ฟังเสียงพูด 1 ครั้ง — คืนตัวควบคุมที่มี stop()/abort()
   // iPhone: ต้องหยุดเสียงอ่าน/เสียงเอฟเฟกต์ให้เงียบก่อนเริ่ม ไม่งั้นไมค์จะไม่ได้ยินอะไรเลย (มักเกิดหลังมินิเกมที่มีเสียงเยอะ)
-  // ---------- iPhone: อัดเสียงในเครื่องแล้วส่งไปถอดคำที่เซิร์ฟเวอร์ ----------
-  // Safari บน iPhone จับเสียงได้แค่ครั้งแรกต่อการเปิดหน้า ครั้งต่อไปได้แต่ความเงียบ จึงอัดเสียงเอง (WAV 16kHz) แล้วส่ง /api/stt
+  // ---------- อัดเสียงในเครื่อง แล้วถอดคำในเครื่อง (สำรอง: ส่ง /api/stt) ----------
+  // Safari บน iPhone จับเสียงได้แค่ครั้งแรกต่อการเปิดหน้า ครั้งต่อไปได้แต่ความเงียบ จึงอัดเสียงเองทุกเครื่อง
   A.SR_TIPS.server = "ระบบตรวจเสียงขัดข้อง ลองใหม่อีกครั้ง";
   let micAC = null;
-  const toWav = (chunks, rate) => {
+  // รวมเสียงที่อัดแล้วลดเป็น 16kHz (รูปแบบที่ Whisper ใช้)
+  const to16k = (chunks, rate) => {
     const n = chunks.reduce((a, c) => a + c.length, 0), all = new Float32Array(n);
     let o = 0; chunks.forEach(c => { all.set(c, o); o += c.length; });
-    const step = rate / 16000, m = Math.floor(n / step), buf = new ArrayBuffer(44 + m * 2), v = new DataView(buf);
+    const step = rate / 16000, m = Math.floor(n / step), out = new Float32Array(m);
+    for (let k = 0; k < m; k++) {
+      const a = Math.floor(k * step), b = Math.max(a + 1, Math.floor((k + 1) * step));
+      let s = 0; for (let j = a; j < b && j < n; j++) s += all[j];
+      out[k] = Math.max(-1, Math.min(1, s / (b - a)));
+    }
+    return out;
+  };
+  // WAV 16-bit เป็น base64 (แปลงที่เครื่อง เพื่อให้เซิร์ฟเวอร์ใช้ CPU น้อยที่สุด)
+  const wavB64 = pcm => {
+    const m = pcm.length, buf = new ArrayBuffer(44 + m * 2), v = new DataView(buf);
     const str = (p, t) => [...t].forEach((ch, k) => v.setUint8(p + k, ch.charCodeAt(0)));
     str(0, "RIFF"); v.setUint32(4, 36 + m * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
     v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
     str(36, "data"); v.setUint32(40, m * 2, true);
-    for (let k = 0; k < m; k++) {
-      const a = Math.floor(k * step), b = Math.max(a + 1, Math.floor((k + 1) * step));
-      let s = 0; for (let j = a; j < b && j < n; j++) s += all[j];
-      v.setInt16(44 + k * 2, Math.max(-1, Math.min(1, s / (b - a))) * 32767, true);
-    }
-    // แปลงเป็น base64 ที่เครื่อง เพื่อให้เซิร์ฟเวอร์ใช้ CPU น้อยที่สุด
+    for (let k = 0; k < m; k++) v.setInt16(44 + k * 2, pcm[k] * 32767, true);
     const u8 = new Uint8Array(buf); let bin = "";
     for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
     return btoa(bin);
   };
-  const listenServer = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
+
+  // ---------- ถอดคำในเครื่อง (Whisper tiny.en ผ่าน Transformers.js) ----------
+  // โหลดครั้งแรกเมื่อเข้าด่านพูด (~40 MB) แล้วเก็บในแคชของเบราว์เซอร์ · ถ้าโหลดไม่ได้/ยังไม่เสร็จ/เครื่องช้า ส่งเซิร์ฟเวอร์แทน
+  const ASR_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
+  const ASR_MODEL = "Xenova/whisper-tiny.en";
+  const ASR = A.asr = { state: "idle", pct: 0, slow: false, pipe: null, err: "", onChange: null };
+  const asrEmit = () => { try { ASR.onChange && ASR.onChange(ASR); } catch {} };
+  A.asrPrepare = () => {
+    if (ASR.state !== "idle") return;
+    ASR.state = "loading"; asrEmit();
+    (A.asrLoader ? A.asrLoader() : import(ASR_LIB).then(m => {
+      m.env.allowLocalModels = false;
+      return m.pipeline("automatic-speech-recognition", ASR_MODEL, {
+        dtype: "q8", device: "wasm",
+        progress_callback: d => { if (d.status === "progress_total" && d.total > 1e6) { const p = Math.floor(d.progress); if (p !== ASR.pct) { ASR.pct = p; asrEmit(); } } }
+      });
+    })).then(pipe => { ASR.pipe = pipe; ASR.state = "ready"; ASR.pct = 100; asrEmit(); })
+      .catch(e => { ASR.state = "failed"; ASR.err = String((e && e.message) || e).slice(0, 60); asrEmit(); });
+  };
+  const localText = async pcm => {
+    const t = Date.now();
+    const out = await Promise.race([ASR.pipe(pcm), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 12000))]);
+    if (Date.now() - t > 5000) ASR.slow = true; // เครื่องช้าเกินไป ครั้งต่อไปส่งเซิร์ฟเวอร์
+    // ตัดป้ายที่ Whisper ใส่เอง เช่น [BLANK_AUDIO] (music)
+    return String((out && out.text) || "").replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  };
+
+  const listenRec = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
     let cancelled = false, ended = false, stopped = false, stream = null, src = null, node = null, timer = 0;
-    const chunks = [], t0 = Date.now(), log = A.srLog = ["server"];
+    const chunks = [], t0 = Date.now(), log = A.srLog = ["rec"];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
     const cleanup = () => {
       try { node && node.disconnect(); src && src.disconnect(); } catch {}
@@ -385,17 +421,28 @@
       if (wasCancelled) return end(false, "aborted");
       if (!speech) return end(false, "no-speech");
       onInterim && onInterim("…กำลังตรวจเสียง");
-      L("send");
-      fetch((A.API || "") + "/api/stt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: toWav(chunks, rate) }) })
-        .then(r => r.text().then(t => {
-          let j = null; try { j = JSON.parse(t); } catch {}
-          if (cancelled) return end(false, "aborted");
-          if (!r.ok || !j) { L(`http${r.status}:${(j && j.error) || t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 60)}`); return end(false, "server"); }
-          L("text:" + (j.text || "-"));
-          if (!j.text) return end(false, "no-speech");
-          onResult([j.text]); end(true, "");
-        }))
-        .catch(e => { L("fetch:" + (e && e.message || e)); end(false, "network"); });
+      const pcm = to16k(chunks, rate);
+      const got = text => {
+        if (cancelled) return end(false, "aborted");
+        L("text:" + (text || "-"));
+        if (!text) return end(false, "no-speech");
+        onResult([text]); end(true, "");
+      };
+      const server = () => {
+        L("send");
+        fetch((A.API || "") + "/api/stt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: wavB64(pcm) }) })
+          .then(r => r.text().then(t => {
+            let j = null; try { j = JSON.parse(t); } catch {}
+            if (cancelled) return end(false, "aborted");
+            if (!r.ok || !j) { L(`http${r.status}:${(j && j.error) || t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 60)}`); return end(false, "server"); }
+            got(j.text || "");
+          }))
+          .catch(e => { L("fetch:" + (e && e.message || e)); end(false, "network"); });
+      };
+      if (ASR.state === "ready" && !ASR.slow) {
+        L("local");
+        localText(pcm).then(got).catch(e => { L("localErr:" + String((e && e.message) || e).slice(0, 40)); server(); });
+      } else { L("asr:" + ASR.state + (ASR.slow ? "-slow" : "")); server(); }
     };
     A.recording = true; A.hush(); A.stopSfx();
     try {
@@ -432,7 +479,7 @@
 
   let sharedRec = null;
   A.listenOnce = (onResult, onEnd, opts = {}) => {
-    if (isIOS && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) return listenServer(onResult, onEnd, opts);
+    if (A.canRec) return listenRec(onResult, onEnd, opts);
     return listenNative(onResult, onEnd, opts);
   };
   const listenNative = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
