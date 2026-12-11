@@ -548,3 +548,4 @@ body.fall-lock .mascot-wrap { display: none; }
 .ld-pct { margin-top: 8px; font-size: .95rem; opacity: .9; }
 .ld-tip { min-height: 2.6em; margin: 12px 0 16px; font-size: .9rem; opacity: .85; }
 .ld-go { font-size: 1.2rem; padding: 14px 30px; animation: pulse 1.4s infinite; }
+.btn.mic.wait, .btn.mic:disabled { opacity: .55; filter: grayscale(.4); animation: none; cursor: default; }
