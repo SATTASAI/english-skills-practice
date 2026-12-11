@@ -84,8 +84,16 @@
         </div>
         <div class="actions"><button class="btn" id="nextBtn">${i + 1 < qs.length ? "ข้อต่อไป ➡" : "ดูผล 🏁"}</button></div>`,
         { i, n: qs.length, info: `ข้อ ${i + 1}/${qs.length}` }));
-      bindPlay(item.en, ctx.diff !== "hard");
       const mic = A.byId("mic");
+      // เครื่องพูดตัวอย่างก่อน แล้วค่อยเปิดไมค์ ป้องกันกดพูดแทรกเสียงเครื่อง
+      const lockMic = on => { if (!mic) return; mic.disabled = on; mic.classList.toggle("wait", on); mic.textContent = on ? "🔊 ฟังก่อนนะ…" : (tries ? "🎤 พูดอีกครั้ง" : "🎤 กดแล้วพูด"); };
+      const say = slow => {
+        if (rec) { try { rec.abort(); } catch {} rec = null; }
+        lockMic(true); A.speak(item.en, slow, null, () => { if (mic && mic.isConnected) lockMic(false); });
+      };
+      A.byId("play").onclick = () => say(false);
+      const sl = A.byId("slow"); if (sl) sl.onclick = () => say(true);
+      if (ctx.diff !== "hard") { lockMic(true); A.later(() => say(false), 60); }
       A.onLeave = () => { if (rec) rec.abort(); };
       if (mic) mic.onclick = () => {
         if (rec) { try { rec.stop(); } catch {} return; }

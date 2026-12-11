@@ -252,18 +252,23 @@
   document.addEventListener("touchend", unlock, true);
   document.addEventListener("click", unlock, true);
 
-  A.speak = (text, slow, onState) => {
-    if (!tts) { A.toast("เครื่องนี้ไม่รองรับการอ่านออกเสียง"); onState?.("ไม่รองรับ speechSynthesis"); return; }
+  // onDone: เรียกเมื่อพูดจบ (หรือพูดไม่ได้/ค้าง) — ใช้ล็อกปุ่มไมค์ระหว่างเครื่องพูด
+  A.speak = (text, slow, onState, onDone) => {
+    let fin = false; const id = ++speakId;
+    const done = () => { if (fin || id !== speakId) return; fin = true; onDone?.(); };
+    if (!tts) { A.toast("เครื่องนี้ไม่รองรับการอ่านออกเสียง"); onState?.("ไม่รองรับ speechSynthesis"); fin = true; onDone?.(); return; }
     const make = () => {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "en-US"; if (voice) u.voice = voice;
       u.rate = slow ? 0.55 : 0.85; u.volume = 1;
       u.onstart = () => { started = true; onState?.("เริ่มพูดแล้ว ✅"); };
-      u.onerror = e => { onState?.("ผิดพลาด: " + (e.error || "unknown")); A.ttsLog.push(e.error); };
+      u.onerror = e => { onState?.("ผิดพลาด: " + (e.error || "unknown")); A.ttsLog.push(e.error); if (e.error !== "interrupted" && e.error !== "canceled") setTimeout(done, 200); };
+      u.onend = () => setTimeout(done, 150);
       A.lastUtter = u; // กัน Safari เก็บกวาดทิ้งก่อนพูดจบ
       return u;
     };
-    let started = false; const id = ++speakId;
+    let started = false;
+    if (onDone) setTimeout(done, 2500 + text.length * 90 * (slow ? 1.7 : 1)); // กันค้าง ถ้าเครื่องไม่แจ้งว่าพูดจบ
     if (tts.speaking || tts.pending) tts.cancel();
     if (tts.paused) tts.resume();
     tts.speak(make());
