@@ -151,6 +151,9 @@
     const lose = it => {
       it.el.classList.add("splat"); setTimeout(() => it.el.remove(), 400);
       missed++; lives--; A.sfx("bad"); A.react(false, `${it.w.en} = ${it.w.th}`);
+      // ล้างคำที่พิมพ์ค้างไว้ ถ้าไม่ได้ขึ้นต้นตรงกับคำอื่นที่ยังหล่นอยู่ จะได้พิมพ์คำต่อไปได้เลยไม่ต้องลบ
+      const v = inp.value.trim().toLowerCase();
+      if (v && !items.some(x => x.w.en.toLowerCase().startsWith(v))) inp.value = "";
       A.byId("lives").textContent = "❤️".repeat(Math.max(lives, 0)) + "🤍".repeat(3 - Math.max(lives, 0));
       if (lives <= 0) finish();
     };
