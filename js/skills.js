@@ -81,6 +81,7 @@
           <div class="stars" id="stars"></div>
           <div class="heard" id="heard"></div>
           <div class="feedback" id="fb"></div>
+          <div class="muted small" id="dbg" style="font-size:11px;opacity:.6;word-break:break-all"></div>
         </div>
         <div class="actions"><button class="btn" id="nextBtn">${i + 1 < qs.length ? "ข้อต่อไป ➡" : "ดูผล 🏁"}</button></div>`,
         { i, n: qs.length, info: `ข้อ ${i + 1}/${qs.length}` }));
@@ -116,6 +117,8 @@
           if (!gotResult && err && err !== "aborted") techFail = true;
           if (!gotResult && !err) techFail = true;
           const m = A.byId("mic"); if (m) { m.classList.remove("rec"); m.textContent = "🎤 พูดอีกครั้ง"; }
+          // ไม่ได้ยินอะไรเลย: แสดงลำดับเหตุการณ์ของระบบจับเสียงไว้ตรวจหาสาเหตุ (ถ่ายภาพหน้าจอส่งมาได้)
+          if (!gotResult) { const d = A.byId("dbg"); if (d) d.textContent = `ข้อ ${i + 1} ครั้ง ${tries} · ${(A.srLog || []).join(" ")} · tts:${(A.ttsLog || []).slice(-3).join(",")}`; }
         }, { maxMs: words > 1 ? 9000 : 5000, onInterim: t => { const h = A.byId("heard"); if (h) h.textContent = `กำลังได้ยิน: "${t}"`; } });
       };
       A.$app.querySelectorAll("[data-self]").forEach(b => b.onclick = () => {
