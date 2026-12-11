@@ -164,7 +164,8 @@
     endStage(); A.hush(); A.header("English Adventure");
     const lv = A.lvInfo(p.xp), L = A.L();
     let first = 0; while (starsAt(first) >= 1) first++;
-    const STAGE_N = Math.max(BASE_N, Math.ceil((first + 6) / 10) * 10); // แสดงล่วงหน้าอย่างน้อย 5 ด่าน
+    // ครบทุกหมวด (หมวดละ 3 ด่าน) และแสดงล่วงหน้าอย่างน้อย 5 ด่าน
+    const STAGE_N = Math.max(BASE_N, L.topics.length * 3, Math.ceil((first + 6) / 10) * 10);
     const gap = 104, H = STAGE_N * gap + 140;
     const pts = [...Array(STAGE_N).keys()].map(i => ({ x: 50 + Math.sin(i * 0.95) * 28, y: H - 80 - i * gap }));
     const path = pts.map((q, i) => i ? `C${pts[i - 1].x} ${pts[i - 1].y - gap / 2} ${q.x} ${q.y + gap / 2} ${q.x} ${q.y}` : `M${q.x} ${q.y}`).join(" ");
