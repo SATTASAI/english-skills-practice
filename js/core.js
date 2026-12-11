@@ -341,6 +341,7 @@
   // ฟังหนึ่งครั้ง: แสดงคำที่ได้ยินระหว่างพูด หยุดเองเมื่อได้ผลหรือครบเวลา
   // ฟังเสียงพูด 1 ครั้ง — คืนตัวควบคุมที่มี stop()/abort()
   // iPhone: ต้องหยุดเสียงอ่าน/เสียงเอฟเฟกต์ให้เงียบก่อนเริ่ม ไม่งั้นไมค์จะไม่ได้ยินอะไรเลย (มักเกิดหลังมินิเกมที่มีเสียงเยอะ)
+  let sharedRec = null;
   A.listenOnce = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
     let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, cancelled = false;
     const finish = alts => { if (done) return; done = true; onResult(alts.filter(Boolean)); };
@@ -355,8 +356,13 @@
     };
     const start = () => {
       if (cancelled) return end();
-      r = new A.SR();
+      // iPhone: สร้างตัวจับเสียงใหม่ทุกครั้งแล้วครั้งที่ 2 เป็นต้นไปมักไม่ได้ยินอะไร → ใช้ตัวเดียวตลอดทั้งหน้า
+      // (ถ้าตัวเดิมยังไม่ปิดสนิท ค่อยสร้างใหม่แทน เพื่อไม่ให้เหตุการณ์ของรอบก่อนมาปนรอบนี้)
+      if (sharedRec && sharedRec.busy) { const old = sharedRec; old.onresult = old.onerror = old.onend = old.onstart = null; try { old.abort(); } catch {} sharedRec = null; }
+      r = sharedRec ||= new A.SR();
       r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+      r.busy = true;
+      r.onstart = null;
       r.onresult = e => {
         const res = e.results[e.results.length - 1];
         const alts = Array.from(res).map(a => a.transcript.trim());
@@ -365,14 +371,14 @@
         if (res.isFinal) { finish(alts.concat(last)); try { r.stop(); } catch {} }
       };
       r.onerror = e => { errCode = e.error; };
-      r.onend = () => end();
+      r.onend = () => { r.busy = false; end(); };
       clearTimeout(timer);
       timer = setTimeout(() => {
         try { r.stop(); } catch {}
         // กันค้าง "กำลังฟัง": ถ้าเครื่องไม่ส่ง onend กลับมา ให้จบเอง
         timer = setTimeout(() => { try { r.abort(); } catch {} end(); }, 1500);
       }, maxMs);
-      try { r.start(); } catch (e) { errCode = "start"; end(); }
+      try { r.start(); } catch (e) { r.busy = false; sharedRec = null; errCode = "start"; end(); }
     };
     // เงียบก่อนเปิดไมค์ แล้วเริ่มฟังทันทีในจังหวะที่แตะ (iPhone ไม่ยอมเปิดไมค์ถ้าเริ่มช้ากว่าการแตะ)
     A.recording = true; A.hush(); A.stopSfx();
