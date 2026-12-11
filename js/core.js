@@ -358,7 +358,10 @@
       let s = 0; for (let j = a; j < b && j < n; j++) s += all[j];
       v.setInt16(44 + k * 2, Math.max(-1, Math.min(1, s / (b - a))) * 32767, true);
     }
-    return new Blob([buf], { type: "audio/wav" });
+    // แปลงเป็น base64 ที่เครื่อง เพื่อให้เซิร์ฟเวอร์ใช้ CPU น้อยที่สุด
+    const u8 = new Uint8Array(buf); let bin = "";
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(bin);
   };
   const listenServer = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
     let cancelled = false, ended = false, stopped = false, stream = null, src = null, node = null, timer = 0;
@@ -383,16 +386,16 @@
       if (!speech) return end(false, "no-speech");
       onInterim && onInterim("…กำลังตรวจเสียง");
       L("send");
-      fetch("/api/stt", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: toWav(chunks, rate) })
-        .then(r => r.json().then(j => ({ ok: r.ok, j })))
-        .then(({ ok, j }) => {
+      fetch("/api/stt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: toWav(chunks, rate) }) })
+        .then(r => r.text().then(t => {
+          let j = null; try { j = JSON.parse(t); } catch {}
           if (cancelled) return end(false, "aborted");
-          if (!ok) return end(false, "server");
+          if (!r.ok || !j) { L(`http${r.status}:${(j && j.error) || t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 60)}`); return end(false, "server"); }
           L("text:" + (j.text || "-"));
           if (!j.text) return end(false, "no-speech");
           onResult([j.text]); end(true, "");
-        })
-        .catch(() => end(false, "network"));
+        }))
+        .catch(e => { L("fetch:" + (e && e.message || e)); end(false, "network"); });
     };
     A.recording = true; A.hush(); A.stopSfx();
     try {
