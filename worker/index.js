@@ -229,11 +229,13 @@ async function exportCsv(req, env, url) {
 // ถอดเสียงพูดเป็นข้อความ (ใช้กับ iPhone ที่ Safari จับเสียงได้แค่ครั้งแรกต่อหน้า) · รับไฟล์ WAV สั้น ๆ
 async function stt(req, env) {
   if (!env.AI) return bad(req, "ระบบตรวจเสียงยังไม่พร้อม", 503);
-  const buf = new Uint8Array(await req.arrayBuffer());
-  if (buf.byteLength < 1000 || buf.byteLength > 1500000) return bad(req, "ไฟล์เสียงไม่ถูกต้อง", 400);
-  let bin = "";
-  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-  const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: btoa(bin), language: "en", task: "transcribe" });
+  // รับ JSON {audio: base64 ของ WAV} ที่แปลงมาจากเครื่องแล้ว เพื่อไม่ให้ Worker ใช้ CPU เกิน
+  let audio = "";
+  try { audio = String((await req.json()).audio || ""); } catch {}
+  if (audio.length < 1400 || audio.length > 2000000) return bad(req, "ไฟล์เสียงไม่ถูกต้อง", 400);
+  let r;
+  try { r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio, language: "en", task: "transcribe" }); }
+  catch (e) { console.error("stt error", e && e.message); return bad(req, "AI:" + String((e && e.message) || e).slice(0, 80), 502); }
   return json(req, { text: String((r && r.text) || "").trim() });
 }
 
