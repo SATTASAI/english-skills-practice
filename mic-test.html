@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ทดสอบไมค์</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #f6efe0; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 4px 0 12px; font-size: 14px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  button { font-size: 16px; padding: 14px 8px; border-radius: 12px; border: 0; background: #2f5d8a; color: #fff; }
+  button.alt { background: #b5651d; }
+  button:disabled { opacity: .5; }
+  #log { font: 12px/1.5 ui-monospace, monospace; background: #fff; border-radius: 10px; padding: 10px; white-space: pre-wrap; min-height: 200px; }
+  .ok { color: #187a2f; font-weight: 700; } .bad { color: #b3261e; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>🎤 ทดสอบไมค์ (iPhone)</h1>
+<p>เลือกแบบที่ 1 กดแล้วพูด "hello" ทำซ้ำ 3 ครั้ง แล้วทำแบบที่ 2, 3, 4 เหมือนกัน จากนั้นถ่ายภาพหน้าจอส่งมา</p>
+<div class="row">
+  <button data-v="1">1 · สร้างใหม่ทุกครั้ง</button>
+  <button data-v="2">2 · ใช้ตัวเดิม</button>
+  <button data-v="3" class="alt">3 · เปิดไมค์ค้างไว้ + สร้างใหม่</button>
+  <button data-v="4" class="alt">4 · รอ 1 วิก่อนเริ่ม</button>
+</div>
+<div id="log"></div>
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const logEl = document.getElementById("log");
+const out = html => { logEl.innerHTML = html + "\n" + logEl.innerHTML; };
+let shared = null, stream = null, busy = false;
+const tries = {};
+if (!SR) out('<span class="bad">เบราว์เซอร์นี้ไม่มี SpeechRecognition</span>');
+
+async function run(v, btns) {
+  if (busy) return; busy = true; btns.forEach(b => b.disabled = true);
+  tries[v] = (tries[v] || 0) + 1;
+  const ev = [], t0 = Date.now(), L = k => ev.push(`${k}@${((Date.now() - t0) / 1000).toFixed(1)}`);
+  let heard = "";
+  const finish = () => {
+    busy = false; btns.forEach(b => b.disabled = false);
+    out(`แบบ ${v} ครั้ง ${tries[v]}: ${heard ? `<span class="ok">ได้ยิน "${heard}"</span>` : '<span class="bad">ไม่ได้ยิน</span>'}  ${ev.join(" ")}`);
+  };
+  const go = () => {
+    const r = v === 2 ? (shared ||= new SR()) : new SR();
+    r.lang = "en-US"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    r.onstart = () => L("start");
+    r.onaudiostart = () => L("audio+"); r.onsoundstart = () => L("sound+"); r.onspeechstart = () => L("speech+");
+    r.onspeechend = () => L("speech-"); r.onsoundend = () => L("sound-"); r.onaudioend = () => L("audio-");
+    r.onresult = e => { heard = Array.from(e.results).map(x => x[0].transcript).join(" ").trim(); if (e.results[e.results.length - 1].isFinal) L("final"); };
+    r.onerror = e => L("err:" + e.error);
+    let ended = false;
+    r.onend = () => { if (ended) return; ended = true; clearTimeout(t); L("end"); finish(); };
+    const t = setTimeout(() => { try { r.stop(); } catch {} setTimeout(() => { if (!ended) { ended = true; L("timeout"); finish(); } }, 1500); }, 6000);
+    try { r.start(); } catch (e) { L("start-throw:" + e.name); ended = true; finish(); }
+  };
+  if (v === 3 && !stream) {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); L("gum-ok"); } catch (e) { L("gum-fail:" + e.name); }
+  }
+  if (v === 4) setTimeout(go, 1000); else go();
+}
+const btns = [...document.querySelectorAll("[data-v]")];
+btns.forEach(b => b.onclick = () => run(+b.dataset.v, btns));
+</script>
+</body>
+</html>
