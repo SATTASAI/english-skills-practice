@@ -157,6 +157,64 @@
     return { i, diff, sk, topic, passage, mini, boss: (i + 1) % 10 === 0 };
   }
 
+  // A world uses one original raster scene for thirty consecutive stages.
+  const WORLD_SIZE = 30;
+  const WORLDS = [
+    {
+      "file": "01-enchanted-valley",
+      "name": "หุบเขามหัศจรรย์"
+    },
+    {
+      "file": "02-volcanic-fortress",
+      "name": "ป้อมภูเขาไฟ"
+    },
+    {
+      "file": "03-underwater-kingdom",
+      "name": "อาณาจักรใต้สมุทร"
+    },
+    {
+      "file": "04-crystal-cavern",
+      "name": "ถ้ำคริสตัล"
+    },
+    {
+      "file": "05-cosmic-realm",
+      "name": "ดินแดนจักรวาล"
+    },
+    {
+      "file": "06-demon-kingdom",
+      "name": "อาณาจักรปีศาจ"
+    },
+    {
+      "file": "07-frozen-kingdom",
+      "name": "อาณาจักรน้ำแข็ง"
+    },
+    {
+      "file": "08-haunted-swamp",
+      "name": "หนองน้ำต้องสาป"
+    },
+    {
+      "file": "09-ancient-desert",
+      "name": "ทะเลทรายโบราณ"
+    },
+    {
+      "file": "10-sky-kingdom",
+      "name": "อาณาจักรลอยฟ้า"
+    },
+    {
+      "file": "11-magic-forest",
+      "name": "ป่าเวทมนตร์"
+    }
+  ];
+  const worldOf = i => WORLDS[Math.floor(i / WORLD_SIZE) % WORLDS.length];
+  function worldBands(count, gap, height) {
+    return Array.from({length:Math.ceil(count / WORLD_SIZE)},(_,w)=>{
+      const start=w*WORLD_SIZE,end=Math.min(count,start+WORLD_SIZE);
+      const bottom=start===0?height:height-80-(start-.5)*gap;
+      const top=end===count?0:height-80-(end-.5)*gap;
+      return {start,end,top,height:bottom-top,...worldOf(start)};
+    });
+  }
+
   function home(opt = {}) {
     const p = A.me(); if (!p) return profiles();
     const cel = opt.celebrate || null;
@@ -164,7 +222,7 @@
     endStage(); A.hush(); A.header("English Adventure");
     const lv = A.lvInfo(p.xp), L = A.L();
     let first = 0; while (starsAt(first) >= 1) first++;
-    const STAGE_N = Math.max(BASE_N, Math.ceil((first + 6) / 10) * 10); // แสดงล่วงหน้าอย่างน้อย 5 ด่าน
+    const STAGE_N = Math.max(BASE_N, Math.ceil((first + 6) / WORLD_SIZE) * WORLD_SIZE); // แสดงล่วงหน้าอย่างน้อย 5 ด่าน
     const gap = 104, H = STAGE_N * gap + 140;
     const pts = [...Array(STAGE_N).keys()].map(i => ({ x: 50 + Math.sin(i * 0.95) * 28, y: H - 80 - i * gap }));
     const path = pts.map((q, i) => i ? `C${pts[i - 1].x} ${pts[i - 1].y - gap / 2} ${q.x} ${q.y + gap / 2} ${q.x} ${q.y}` : `M${q.x} ${q.y}`).join(" ");
@@ -186,12 +244,10 @@
         <span class="muted small">ผ่านแล้ว ${done} ด่าน</span>
       </div>
       <div class="advmap" style="height:${H}px">
-        <div class="band b-hard" style="top:0;height:${H - 80 - 19.5 * gap}px"></div>
-        <div class="band b-medium" style="top:${H - 80 - 19.5 * gap}px;height:${10 * gap}px"></div>
-        <div class="band b-easy" style="top:${H - 80 - 9.5 * gap}px;bottom:0"></div>
+        ${worldBands(STAGE_N,gap,H).map(w => `<div class="world-band" aria-hidden="true" data-world="${w.file}" style="top:${w.top}px;height:${w.height}px"><div class="world-scene" style="--scene:url(assets/worlds/${w.file}.webp)"></div></div>`).join("")}
         <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none"><path class="road-edge" d="${path}"/><path class="road" d="${path}"/><path class="road-dash" d="${path}"/></svg>
-        ${[0, 10, 20].map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">${A.DIFFS[bandOf(k)].icon} ${["ช่วงง่าย", "ช่วงกลาง", "ช่วงยาก"][k / 10]}</div>`).join("")}
-        ${[...Array(STAGE_N).keys()].filter(k => k >= 30 && k % 10 === 0).map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">👑 ช่วงตำนาน ${k / 10 - 2}</div>`).join("")}
+        ${[0, 10, 20].map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">${A.DIFFS[bandOf(k)].icon} ${k === 0 ? worldOf(0).name + " · ช่วงง่าย" : ["ช่วงง่าย", "ช่วงกลาง", "ช่วงยาก"][k / 10]}</div>`).join("")}
+        ${[...Array(STAGE_N).keys()].filter(k => k >= 30 && k % 10 === 0).map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">👑 ${k % WORLD_SIZE === 0 ? worldOf(k).name : "ช่วงตำนาน " + (k / 10 - 2)}</div>`).join("")}
         ${[...Array(STAGE_N).keys()].filter(i => i % 3 === 0).map(i => {
           const t = stageInfo(i).topic, side = pts[i].x > 50 ? "left" : "right";
           return `<div class="zone ${side}" style="top:${pts[i].y - 30}px">${A.img(t.cover, "zimg")}<span>${t.name}</span></div>`;

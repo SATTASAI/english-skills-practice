@@ -44,15 +44,6 @@ body:has(.advmap) .adv-top {
 .adv-sub .seg button.on {background:linear-gradient(#ffe3a0,#c89345);color:#302817;box-shadow:0 2px 0 #7d5429;}
 .adv-sub .muted {color:#fff0c8;text-align:right;font-size:.72rem;}
 .advmap {isolation:isolate;margin-top:8px;background:#63884f;border-top:2px solid #d0b16d;border-bottom:2px solid #d0b16d;}
-.advmap .band {
-  background-image:url('../assets/isometric-terrain.webp');
-  background-size:cover; background-repeat:no-repeat;
-  background-position:center; pointer-events:none;
-}
-.advmap .b-easy {background-color:#79ad60;}
-.advmap .b-medium {background-color:#f7eed7; background-blend-mode:multiply; background-position:center;}
-.advmap .b-hard {background-color:#dce7ef;background-blend-mode:multiply; background-position:center;}
-.advmap .band::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#16324b22,transparent 12%,transparent 88%,#20362426);}
 .advmap svg {pointer-events:none;z-index:1;}
 .advmap .road {stroke:#e9c68c;stroke-width:32;filter:drop-shadow(0 3px 1px #4c472c88);opacity:1;}
 .advmap .road-dash {stroke:#fff0bb;stroke-width:4;stroke-dasharray:2 11;filter:drop-shadow(0 0 3px #fff0b6);}
@@ -105,3 +96,19 @@ body:has(.advmap) .mascot-wrap .mascot {filter:drop-shadow(0 2px 4px #2e392b);}
   stroke:#fff5d6; stroke-width:3; stroke-dasharray:3 10;
   filter:drop-shadow(0 0 2px #ffd66d); opacity:.94;
 }
+
+/* One viewport-sized scenic layer per 30 stages. Sticky background keeps
+   the original artwork proportions while the long playable path scrolls.
+   The layer is bounded by its own world, not repeated at difficulty changes. */
+.advmap {overflow:visible;}
+@supports (overflow:clip) {.advmap {overflow:clip;}}
+.advmap .world-band {position:absolute;inset-inline:0;pointer-events:none;z-index:0;background:#25413d;}
+.advmap .world-scene {
+  position:sticky;top:0;min-height:1px;height:min(100%,100vh);height:min(100%,100svh);
+  background-image:var(--scene);background-size:cover;background-position:center;background-repeat:no-repeat;
+}
+.advmap .world-band[data-world="02-volcanic-fortress"],
+.advmap .world-band[data-world="06-demon-kingdom"] {background:#3b2423;}
+.advmap .world-band[data-world="03-underwater-kingdom"],
+.advmap .world-band[data-world="05-cosmic-realm"] {background:#152f56;}
+.advmap .band-label {max-width:92%;overflow:hidden;text-overflow:ellipsis;}
