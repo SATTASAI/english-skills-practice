@@ -29,8 +29,10 @@
       if (el.classList.contains("done") || (el.classList.contains("open") && !(wrong && wrong.ks.includes(k)))) return;
       // คู่ที่ผิดยังเปิดค้างอยู่: แตะใบใหม่ได้ทันที ไม่ต้องรอให้คว่ำเอง
       if (wrong) { clearTimeout(wrong.t); wrong.ks.forEach(x => els[x].classList.remove("open")); wrong = null; }
-      el.classList.add("open"); A.sfx("flip");
-      if (!c.pic) A.speak(c.w.en);
+      el.classList.add("open");
+      // ให้ภาพพลิกขึ้นจอก่อน แล้วค่อยสั่งอ่านคำ (iPhone หยุด/เริ่มเสียงอ่านแล้วหน้าจอค้างชั่วครู่) · บัตรคำใช้เสียงอ่านแทนเสียงพลิก ไม่ให้เสียงชนกัน
+      if (c.pic) A.sfx("flip");
+      else requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (el.isConnected) A.speak(c.w.en); }, 0)));
       open.push(k);
       if (open.length < 2) return;
       moves++; A.byId("moves").textContent = moves;
@@ -38,7 +40,8 @@
       if (cards[a].id === cards[b].id) {
         matched++; A.byId("pairs").textContent = matched; setBar();
         [els[a], els[b]].forEach(e => e.classList.add("done"));
-        A.sfx("ok"); A.react(true, `${cards[a].w.en} = ${cards[a].w.th}`); A.floatText("+1", els[b]);
+        if (cards[b].pic) A.sfx("ok"); // ใบล่าสุดเป็นบัตรคำ = กำลังอ่านคำอยู่ ไม่เล่นเสียงซ้อน
+        A.react(true, `${cards[a].w.en} = ${cards[a].w.th}`); A.floatText("+1", els[b]);
         if (matched === pairs) A.later(() => ctx.done(Math.round(pairs * Math.min(1, pairs * 1.75 / moves)), pairs), 600);
       } else {
         wrong = { ks: [a, b], t: A.later(() => { els[a].classList.remove("open"); els[b].classList.remove("open"); wrong = null; }, 900) };
