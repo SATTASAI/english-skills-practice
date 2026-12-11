@@ -344,6 +344,8 @@
   let sharedRec = null;
   A.listenOnce = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
     let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, cancelled = false;
+    const t0 = Date.now(), log = A.srLog = [`tts:${tts ? (tts.speaking ? "speaking" : tts.pending ? "pending" : "idle") : "-"}`];
+    const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
     const finish = alts => { if (done) return; done = true; onResult(alts.filter(Boolean)); };
     const end = () => {
       if (ended) return; ended = true; A.recording = false; clearTimeout(timer);
@@ -358,20 +360,23 @@
       if (cancelled) return end();
       // iPhone: สร้างตัวจับเสียงใหม่ทุกครั้งแล้วครั้งที่ 2 เป็นต้นไปมักไม่ได้ยินอะไร → ใช้ตัวเดียวตลอดทั้งหน้า
       // (ถ้าตัวเดิมยังไม่ปิดสนิท ค่อยสร้างใหม่แทน เพื่อไม่ให้เหตุการณ์ของรอบก่อนมาปนรอบนี้)
+      L(sharedRec ? (sharedRec.busy ? "reuse-busy" : "reuse") : "new");
       if (sharedRec && sharedRec.busy) { const old = sharedRec; old.onresult = old.onerror = old.onend = old.onstart = null; try { old.abort(); } catch {} sharedRec = null; }
       r = sharedRec ||= new A.SR();
       r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
       r.busy = true;
-      r.onstart = null;
+      r.onstart = () => L("start");
+      ["audiostart", "soundstart", "speechstart", "speechend", "soundend", "audioend", "nomatch"].forEach(k => r["on" + k] = () => L(k.replace("start", "+").replace("end", "-")));
       r.onresult = e => {
         const res = e.results[e.results.length - 1];
         const alts = Array.from(res).map(a => a.transcript.trim());
         last = Array.from(e.results).map(x => x[0].transcript).join(" ").trim() || last;
+        if (!last || log[log.length - 1].indexOf("res") !== 0) L("res");
         onInterim && onInterim(last);
         if (res.isFinal) { finish(alts.concat(last)); try { r.stop(); } catch {} }
       };
-      r.onerror = e => { errCode = e.error; };
-      r.onend = () => { r.busy = false; end(); };
+      r.onerror = e => { errCode = e.error; L("err:" + e.error); };
+      r.onend = () => { r.busy = false; L("end"); end(); };
       clearTimeout(timer);
       timer = setTimeout(() => {
         try { r.stop(); } catch {}
