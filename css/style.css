@@ -340,7 +340,7 @@ b, .pname, .prompt, .q, .menu-tile b, .act b { font-weight: 600; }
 .balloon .bpic { width: 62px; height: 62px; background: rgba(255,255,255,.85); border-radius: 50%; padding: 6px; }
 .drop .dpic { width: 44px; height: 44px; display: block; }
 .thumb { width: 64px; height: 64px; flex: none; border-radius: 12px; overflow: hidden; background: #f4f6fb; }
-.thumb .im { object-fit: cover; }
+.thumb .im { object-fit: contain; }
 .ws-item { display: inline-flex; align-items: center; gap: 6px; }
 .stage-intro .big-pic { width: 180px; height: 180px; }
 .list-item small { margin-top: 2px; }
