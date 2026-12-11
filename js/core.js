@@ -386,7 +386,7 @@
       if (!speech) return end(false, "no-speech");
       onInterim && onInterim("…กำลังตรวจเสียง");
       L("send");
-      fetch("/api/stt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: toWav(chunks, rate) }) })
+      fetch((A.API || "") + "/api/stt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: toWav(chunks, rate) }) })
         .then(r => r.text().then(t => {
           let j = null; try { j = JSON.parse(t); } catch {}
           if (cancelled) return end(false, "aborted");
