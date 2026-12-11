@@ -8,6 +8,8 @@
   "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": true },
   "routes": [{ "pattern": "english.banpadengschool.ac.th", "custom_domain": true }],
   // D1 กลางของโรงเรียน · ตารางของระบบนี้ขึ้นต้นด้วย esp_ เท่านั้น
+  // Workers AI: ถอดเสียงพูด (Whisper) สำหรับด่านพูดบน iPhone
+  "ai": { "binding": "AI" },
   "d1_databases": [
     { "binding": "DB", "database_name": "banpadeng_school_db", "database_id": "870fa9ec-122f-4161-a1ca-cc9979dcfa30" }
   ]
