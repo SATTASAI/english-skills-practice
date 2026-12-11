@@ -66,7 +66,7 @@
       const item = qs[i];
       let best = 0, rec = null, tries = 0, techFail = false;
       A.render(A.shell(`
-        ${!A.SR ? `<div class="warn">เบราว์เซอร์นี้จับเสียงพูดไม่ได้ — ประเมินตนเองด้วยปุ่มดาวด้านล่าง</div>` : ""}
+        ${!A.canListen ? `<div class="warn">เบราว์เซอร์นี้จับเสียงพูดไม่ได้ — ประเมินตนเองด้วยปุ่มดาวด้านล่าง</div>` : ""}
         <div class="card center pop-in">
           <p class="muted">${ctx.diff === "hard" ? "อ่านออกเสียงเอง (กดฟังได้ถ้าไม่แน่ใจ)" : "ฟังตัวอย่าง แล้วพูดตาม"}</p>
           <div class="big-pic bob">${A.img(item)}</div>
@@ -74,10 +74,11 @@
           ${ctx.diff !== "hard" ? `<div class="th">${esc(item.th)}</div>` : ""}
           ${playRow()}
           <div class="play-row">
-            ${A.SR ? `<button class="btn big mic" id="mic">🎤 กดแล้วพูด</button>`
+            ${A.canListen ? `<button class="btn big mic" id="mic">🎤 กดแล้วพูด</button>`
               : [1, 2, 3].map(n => `<button class="btn alt" data-self="${n}">${"⭐".repeat(n)}</button>`).join("")}
           </div>
-          ${A.SR ? `<p class="mic-tip">พูดใกล้ไมค์ ดัง ๆ ชัด ๆ · ระบบหยุดฟังเองเมื่อพูดจบ</p>` : ""}
+          ${A.canListen ? `<p class="mic-tip">พูดใกล้ไมค์ ดัง ๆ ชัด ๆ · ระบบหยุดฟังเองเมื่อพูดจบ</p>` : ""}
+          <div class="muted small" id="asr"></div>
           <div class="stars" id="stars"></div>
           <div class="heard" id="heard"></div>
           <div class="feedback" id="fb"></div>
@@ -86,6 +87,14 @@
         <div class="actions"><button class="btn" id="nextBtn">${i + 1 < qs.length ? "ข้อต่อไป ➡" : "ดูผล 🏁"}</button></div>`,
         { i, n: qs.length, info: `ข้อ ${i + 1}/${qs.length}` }));
       const mic = A.byId("mic");
+      // ตัวถอดคำในเครื่อง: เริ่มโหลดเมื่อเข้าด่านพูด แสดงความคืบหน้า (ระหว่างโหลดยังพูดได้ ใช้เซิร์ฟเวอร์ตรวจแทน)
+      if (A.canRec) {
+        const show = a => {
+          const el = A.byId("asr"); if (!el) return;
+          el.textContent = a.state === "loading" ? `กำลังโหลดตัวตรวจเสียงในเครื่อง ${a.pct}% (ครั้งแรกครั้งเดียว)` : a.state === "ready" ? "✓ ตรวจเสียงในเครื่อง" : "";
+        };
+        A.asr.onChange = show; A.asrPrepare(); show(A.asr);
+      }
       // เครื่องพูดตัวอย่างก่อน แล้วค่อยเปิดไมค์ ป้องกันกดพูดแทรกเสียงเครื่อง
       const lockMic = on => { if (!mic) return; mic.disabled = on; mic.classList.toggle("wait", on); mic.textContent = on ? "🔊 ฟังก่อนนะ…" : (tries ? "🎤 พูดอีกครั้ง" : "🎤 กดแล้วพูด"); };
       const say = slow => {
