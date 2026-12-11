@@ -18,12 +18,14 @@
 </head>
 <body>
 <h1>🎤 ทดสอบไมค์ (iPhone)</h1>
-<p>เลือกแบบที่ 1 กดแล้วพูด "hello" ทำซ้ำ 3 ครั้ง แล้วทำแบบที่ 2, 3, 4 เหมือนกัน จากนั้นถ่ายภาพหน้าจอส่งมา</p>
+<p><b>รอบ 2:</b> ก่อนลองแต่ละแบบ ให้กดรีโหลดหน้า (⟳) ก่อนทุกครั้ง<br>แบบ 5: กด 1 ครั้ง แล้วพูด "one" … รอ 3 วิ … "two" … รอ 3 วิ … "three" แล้วกดปุ่มเดิมเพื่อหยุด<br>แบบ 6 และ 3: กดแล้วพูด "hello" ทำ 2 ครั้ง<br>เสร็จแล้วถ่ายภาพหน้าจอส่งมา</p>
 <div class="row">
   <button data-v="1">1 · สร้างใหม่ทุกครั้ง</button>
   <button data-v="2">2 · ใช้ตัวเดิม</button>
   <button data-v="3" class="alt">3 · เปิดไมค์ค้างไว้ + สร้างใหม่</button>
   <button data-v="4" class="alt">4 · รอ 1 วิก่อนเริ่ม</button>
+  <button id="cont" style="background:#187a2f">5 · ฟังต่อเนื่อง (เริ่ม/หยุด)</button>
+  <button data-v="6" style="background:#6b3fa0">6 · iframe ใหม่ทุกครั้ง</button>
 </div>
 <div id="log"></div>
 <script>
@@ -40,11 +42,18 @@ async function run(v, btns) {
   const ev = [], t0 = Date.now(), L = k => ev.push(`${k}@${((Date.now() - t0) / 1000).toFixed(1)}`);
   let heard = "";
   const finish = () => {
+    if (typeof fin0 === "function") fin0();
     busy = false; btns.forEach(b => b.disabled = false);
     out(`แบบ ${v} ครั้ง ${tries[v]}: ${heard ? `<span class="ok">ได้ยิน "${heard}"</span>` : '<span class="bad">ไม่ได้ยิน</span>'}  ${ev.join(" ")}`);
   };
   const go = () => {
-    const r = v === 2 ? (shared ||= new SR()) : new SR();
+    let r;
+    if (v === 6) {
+      document.querySelectorAll("iframe.srf").forEach(f => f.remove());
+      const f = document.createElement("iframe"); f.className = "srf"; f.style.display = "none"; document.body.appendChild(f);
+      const W = f.contentWindow, FS = W.SpeechRecognition || W.webkitSpeechRecognition;
+      r = FS ? new FS() : new SR(); L(FS ? "iframe" : "iframe-noSR");
+    } else r = v === 2 ? (shared ||= new SR()) : new SR();
     r.lang = "en-US"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
     r.onstart = () => L("start");
     r.onaudiostart = () => L("audio+"); r.onsoundstart = () => L("sound+"); r.onspeechstart = () => L("speech+");
@@ -59,8 +68,31 @@ async function run(v, btns) {
   if (v === 3 && !stream) {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); L("gum-ok"); } catch (e) { L("gum-fail:" + e.name); }
   }
+  let peak = 0, meter = 0;
+  if (v === 3 && stream) {
+    try {
+      const ac = run.ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+      const an = ac.createAnalyser(); ac.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      meter = setInterval(() => { an.getByteTimeDomainData(buf); for (const x of buf) peak = Math.max(peak, Math.abs(x - 128)); }, 50);
+    } catch (e) { L("meter-fail"); }
+  }
+  const fin0 = () => { if (meter) { clearInterval(meter); L("ระดับเสียงสูงสุด:" + peak); } };
   if (v === 4) setTimeout(go, 1000); else go();
 }
+let cr = null, ct0 = 0, clog = [];
+document.getElementById("cont").onclick = () => {
+  const T = () => ((Date.now() - ct0) / 1000).toFixed(1);
+  if (cr) { try { cr.stop(); } catch {} return; }
+  ct0 = Date.now(); clog = [];
+  cr = new SR(); cr.lang = "en-US"; cr.interimResults = true; cr.continuous = true;
+  cr.onstart = () => clog.push("start@" + T());
+  cr.onspeechstart = () => clog.push("speech+@" + T());
+  cr.onresult = e => { for (let k = e.resultIndex; k < e.results.length; k++) if (e.results[k].isFinal) clog.push(`<span class="ok">"${e.results[k][0].transcript.trim()}"</span>@${T()}`); const all = Array.from(e.results).map(x => x[0].transcript).join(" | "); document.getElementById("cont").textContent = "5 · กำลังฟัง: " + all.slice(-40); };
+  cr.onerror = e => clog.push("err:" + e.error + "@" + T());
+  cr.onend = () => { clog.push("end@" + T()); out("แบบ 5: " + clog.join(" ")); cr = null; document.getElementById("cont").textContent = "5 · ฟังต่อเนื่อง (เริ่ม/หยุด)"; };
+  try { cr.start(); document.getElementById("cont").textContent = "5 · กำลังฟัง… (กดอีกครั้งเพื่อหยุด)"; } catch (e) { out("แบบ 5 start-throw " + e.name); cr = null; }
+};
 const btns = [...document.querySelectorAll("[data-v]")];
 btns.forEach(b => b.onclick = () => run(+b.dataset.v, btns));
 </script>
