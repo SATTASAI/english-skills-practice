@@ -341,8 +341,98 @@
   // ฟังหนึ่งครั้ง: แสดงคำที่ได้ยินระหว่างพูด หยุดเองเมื่อได้ผลหรือครบเวลา
   // ฟังเสียงพูด 1 ครั้ง — คืนตัวควบคุมที่มี stop()/abort()
   // iPhone: ต้องหยุดเสียงอ่าน/เสียงเอฟเฟกต์ให้เงียบก่อนเริ่ม ไม่งั้นไมค์จะไม่ได้ยินอะไรเลย (มักเกิดหลังมินิเกมที่มีเสียงเยอะ)
+  // ---------- iPhone: อัดเสียงในเครื่องแล้วส่งไปถอดคำที่เซิร์ฟเวอร์ ----------
+  // Safari บน iPhone จับเสียงได้แค่ครั้งแรกต่อการเปิดหน้า ครั้งต่อไปได้แต่ความเงียบ จึงอัดเสียงเอง (WAV 16kHz) แล้วส่ง /api/stt
+  A.SR_TIPS.server = "ระบบตรวจเสียงขัดข้อง ลองใหม่อีกครั้ง";
+  let micAC = null;
+  const toWav = (chunks, rate) => {
+    const n = chunks.reduce((a, c) => a + c.length, 0), all = new Float32Array(n);
+    let o = 0; chunks.forEach(c => { all.set(c, o); o += c.length; });
+    const step = rate / 16000, m = Math.floor(n / step), buf = new ArrayBuffer(44 + m * 2), v = new DataView(buf);
+    const str = (p, t) => [...t].forEach((ch, k) => v.setUint8(p + k, ch.charCodeAt(0)));
+    str(0, "RIFF"); v.setUint32(4, 36 + m * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, "data"); v.setUint32(40, m * 2, true);
+    for (let k = 0; k < m; k++) {
+      const a = Math.floor(k * step), b = Math.max(a + 1, Math.floor((k + 1) * step));
+      let s = 0; for (let j = a; j < b && j < n; j++) s += all[j];
+      v.setInt16(44 + k * 2, Math.max(-1, Math.min(1, s / (b - a))) * 32767, true);
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  };
+  const listenServer = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
+    let cancelled = false, ended = false, stopped = false, stream = null, src = null, node = null, timer = 0;
+    const chunks = [], t0 = Date.now(), log = A.srLog = ["server"];
+    const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
+    const cleanup = () => {
+      try { node && node.disconnect(); src && src.disconnect(); } catch {}
+      if (node) node.onaudioprocess = null;
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    };
+    const end = (done, err) => {
+      if (ended) return; ended = true; clearTimeout(timer); A.recording = false; cleanup(); L("end" + (err ? ":" + err : ""));
+      if (!done && !cancelled) A.toast(A.SR_TIPS[err] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
+      onEnd(done, cancelled ? "aborted" : err);
+    };
+    let speech = false, quiet = 0, floor = 0, floorN = 0, rate = 48000;
+    const send = () => {
+      if (stopped) return; stopped = true; clearTimeout(timer);
+      const wasCancelled = cancelled; cleanup();
+      if (wasCancelled) return end(false, "aborted");
+      if (!speech) return end(false, "no-speech");
+      onInterim && onInterim("…กำลังตรวจเสียง");
+      L("send");
+      fetch("/api/stt", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: toWav(chunks, rate) })
+        .then(r => r.json().then(j => ({ ok: r.ok, j })))
+        .then(({ ok, j }) => {
+          if (cancelled) return end(false, "aborted");
+          if (!ok) return end(false, "server");
+          L("text:" + (j.text || "-"));
+          if (!j.text) return end(false, "no-speech");
+          onResult([j.text]); end(true, "");
+        })
+        .catch(() => end(false, "network"));
+    };
+    A.recording = true; A.hush(); A.stopSfx();
+    try {
+      micAC ||= new (window.AudioContext || window.webkitAudioContext)();
+      micAC.resume(); // ต้องเรียกในจังหวะที่แตะ
+    } catch { setTimeout(() => end(false, "audio-capture"), 0); return { stop() {}, abort() { cancelled = true; } }; }
+    rate = micAC.sampleRate;
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(s => {
+      if (cancelled) { s.getTracks().forEach(t => t.stop()); return end(false, "aborted"); }
+      stream = s; L("mic");
+      src = micAC.createMediaStreamSource(s);
+      node = micAC.createScriptProcessor(4096, 1, 1);
+      const dur = 4096 / rate * 1000;
+      node.onaudioprocess = e => {
+        if (stopped) return;
+        const d = e.inputBuffer.getChannelData(0);
+        chunks.push(new Float32Array(d));
+        let sum = 0; for (let k = 0; k < d.length; k++) sum += d[k] * d[k];
+        const rms = Math.sqrt(sum / d.length);
+        // ช่วงแรก ~0.25 วิ วัดเสียงรบกวนพื้นหลัง แล้วถือว่าเริ่มพูดเมื่อดังกว่าพื้นหลังชัดเจน
+        if (floorN < 3) { floor = (floor * floorN + rms) / ++floorN; return; }
+        const loud = rms > Math.max(0.015, floor * 2.5);
+        if (loud) { if (!speech) { speech = true; L("speech+"); onInterim && onInterim("🎙️ …"); } quiet = 0; }
+        else if (speech && (quiet += dur) >= 900) { L("speech-"); send(); } // เงียบ 0.9 วิหลังพูด = พูดจบ
+      };
+      src.connect(node); node.connect(micAC.destination);
+    }).catch(e => end(false, e && e.name === "NotAllowedError" ? "not-allowed" : "audio-capture"));
+    timer = setTimeout(send, maxMs);
+    return {
+      stop: () => send(),
+      abort: () => { cancelled = true; if (!stopped) send(); }
+    };
+  };
+
   let sharedRec = null;
-  A.listenOnce = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
+  A.listenOnce = (onResult, onEnd, opts = {}) => {
+    if (isIOS && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) return listenServer(onResult, onEnd, opts);
+    return listenNative(onResult, onEnd, opts);
+  };
+  const listenNative = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
     let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, cancelled = false;
     const t0 = Date.now(), log = A.srLog = [`tts:${tts ? (tts.speaking ? "speaking" : tts.pending ? "pending" : "idle") : "-"}`];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);

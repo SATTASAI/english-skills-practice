@@ -226,14 +226,26 @@ async function exportCsv(req, env, url) {
   return new Response(out, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fname}"`, "Cache-Control": "no-store", ...corsHeaders(req) } });
 }
 
+// ถอดเสียงพูดเป็นข้อความ (ใช้กับ iPhone ที่ Safari จับเสียงได้แค่ครั้งแรกต่อหน้า) · รับไฟล์ WAV สั้น ๆ
+async function stt(req, env) {
+  if (!env.AI) return bad(req, "ระบบตรวจเสียงยังไม่พร้อม", 503);
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (buf.byteLength < 1000 || buf.byteLength > 1500000) return bad(req, "ไฟล์เสียงไม่ถูกต้อง", 400);
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: btoa(bin), language: "en", task: "transcribe" });
+  return json(req, { text: String((r && r.text) || "").trim() });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(req) : new Response("Not found", { status: 404 });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
     try {
-      await ensureSchema(env.DB);
       const r = `${req.method} ${url.pathname}`;
+      if (r === "POST /api/stt") return await stt(req, env);
+      await ensureSchema(env.DB);
       if (r === "POST /api/join") return await join(req, env);
       if (r === "POST /api/sync") return await sync(req, env);
       if (r === "POST /api/teacher/login") return await teacherLogin(req, env);
