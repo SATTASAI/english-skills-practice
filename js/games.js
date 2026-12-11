@@ -14,7 +14,7 @@
     const pairs = (ctx.short ? { easy: 3, medium: 4, hard: 5 } : { easy: 4, medium: 6, hard: 8 })[ctx.diff];
     const words = pick(poolOf(ctx, pairs), pairs);
     const cards = shuffle(words.flatMap((w, id) => [{ id, face: A.img(w), pic: true, w }, { id, face: w.en, pic: false, w }]));
-    let open = [], matched = 0, moves = 0, lock = false, t0 = Date.now();
+    let open = [], matched = 0, moves = 0, wrong = null, t0 = Date.now();
     A.render(A.shell(`
       <div class="card center pop-in"><p class="muted">เปิดบัตรจับคู่ <b>ภาพ</b> กับ <b>คำศัพท์</b></p>
         <div class="stat-row"><span>🔁 <b id="moves">0</b> ครั้ง</span><span>⏱️ <b id="clock">0</b> วิ</span><span>✅ <b id="pairs">0</b>/${pairs}</span></div></div>
@@ -26,7 +26,9 @@
     const setBar = () => { const b = A.$app.querySelector(".progress > div"); if (b) b.style.width = (matched / pairs * 100) + "%"; };
     els.forEach(el => el.onclick = () => {
       const k = +el.dataset.k, c = cards[k];
-      if (lock || el.classList.contains("open") || el.classList.contains("done")) return;
+      if (el.classList.contains("done") || (el.classList.contains("open") && !(wrong && wrong.ks.includes(k)))) return;
+      // คู่ที่ผิดยังเปิดค้างอยู่: แตะใบใหม่ได้ทันที ไม่ต้องรอให้คว่ำเอง
+      if (wrong) { clearTimeout(wrong.t); wrong.ks.forEach(x => els[x].classList.remove("open")); wrong = null; }
       el.classList.add("open"); A.sfx("flip");
       if (!c.pic) A.speak(c.w.en);
       open.push(k);
@@ -39,8 +41,7 @@
         A.sfx("ok"); A.react(true, `${cards[a].w.en} = ${cards[a].w.th}`); A.floatText("+1", els[b]);
         if (matched === pairs) A.later(() => ctx.done(Math.round(pairs * Math.min(1, pairs * 1.75 / moves)), pairs), 600);
       } else {
-        lock = true;
-        A.later(() => { els[a].classList.remove("open"); els[b].classList.remove("open"); lock = false; }, 650);
+        wrong = { ks: [a, b], t: A.later(() => { els[a].classList.remove("open"); els[b].classList.remove("open"); wrong = null; }, 900) };
       }
     });
   };
