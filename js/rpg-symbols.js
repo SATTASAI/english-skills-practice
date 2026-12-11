@@ -43,7 +43,7 @@
       const img=document.createElement("img");
       img.className="rpg-raster rpg-illustration";img.alt="";img.draggable=false;img.decoding="async";img.setAttribute("aria-hidden","true");
       img.addEventListener("error",()=>{const fallback=document.createElement("span");fallback.setAttribute("aria-hidden","true");paintSprite(fallback,av?"paw":"gem");img.replaceWith(fallback);},{once:true});
-      img.src="img/"+path+".webp?v=4";picture=img;
+      img.src="img/"+path+".webp?v=5";picture=img;
     }
     wrap.append(original,picture);return wrap;
   }
