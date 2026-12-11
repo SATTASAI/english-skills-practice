@@ -97,15 +97,18 @@ body:has(.advmap) .mascot-wrap .mascot {filter:drop-shadow(0 2px 4px #2e392b);}
   filter:drop-shadow(0 0 2px #ffd66d); opacity:.94;
 }
 
-/* Continuous world backgrounds: no sticky positioning or CSS URL variables. */
+/* Three contiguous map tiles per world, using one decoded WebP atlas.
+   Fixed world-space geometry, no viewport-dependent sticky or scroll handler. */
 .advmap {overflow:hidden;}
 .advmap .world-band {
   position:absolute;left:0;right:0;overflow:hidden;pointer-events:none;z-index:0;
   background-color:#25413d;background-size:cover;background-position:center;background-repeat:no-repeat;
 }
-.advmap .world-scene {
-  display:block;position:absolute;left:0;top:0;width:100%;height:min(100%,100vh);
-  object-fit:cover;object-position:center;max-width:none;max-height:none;pointer-events:none;
+.advmap .world-panel {position:absolute;left:0;right:0;overflow:hidden;pointer-events:none;}
+.advmap .world-panorama {
+  display:block;position:absolute;left:0;width:100%;
+  object-fit:cover;object-position:center;max-width:none;max-height:none;
+  pointer-events:none;user-select:none;
 }
 .advmap .world-band[data-world="02-volcanic-fortress"],
 .advmap .world-band[data-world="06-demon-kingdom"] {background-color:#3b2423;}

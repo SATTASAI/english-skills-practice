@@ -216,28 +216,21 @@
   }
 
 
-  // Absolute image positioning works even when Safari creates an overflow
-  // scroll container on body. The world background remains painted as fallback.
-  let sceneFrame = 0;
-  function syncWorldScenes() {
-    sceneFrame = 0;
-    const viewport = Math.ceil(Math.max(window.innerHeight, document.documentElement.clientHeight, window.visualViewport?.height || 0)) + 2;
-    for (const band of document.querySelectorAll(".advmap .world-band")) {
-      const scene = band.firstElementChild;
-      if (!scene) continue;
-      const box = band.getBoundingClientRect();
-      const height = Math.min(band.clientHeight, viewport);
-      const offset = Math.max(0, Math.min(band.clientHeight - height, -box.top));
-      scene.style.height = height + "px";
-      scene.style.transform = "translateY(" + offset + "px)";
-    }
+  // Each world has three independently clipped, edge-aligned sections of a
+  // single panorama atlas. All sections share the same camera transform.
+  function worldPanels(w, gap, height) {
+    return Array.from({length:Math.ceil((w.end-w.start)/10)},(_,n)=>{
+      const start=w.start+n*10,end=Math.min(w.end,start+10);
+      const bottom=start===w.start?w.top+w.height:height-80-(start-.5)*gap;
+      const top=end===w.end?w.top:height-80-(end-.5)*gap;
+      return {start,end,offset:top-w.top,height:bottom-top};
+    });
   }
-  function queueWorldScenes() {
-    if (!sceneFrame) sceneFrame = requestAnimationFrame(syncWorldScenes);
+  function worldArt(w,gap,H) {
+    const atlas="assets/worlds/panorama-"+w.file+".webp";
+    const fallback="assets/worlds/"+w.file+".webp";
+    return `<div class="world-band" aria-hidden="true" data-world="${w.file}" style="top:${w.top}px;height:${w.height}px;background-image:url('${atlas}'),url('${fallback}')">${worldPanels(w,gap,H).map(p=>`<div class="world-panel" data-stage-from="${p.start+1}" data-stage-to="${p.end}" style="top:${p.offset}px;height:${p.height}px"><img class="world-panorama" src="${atlas}" alt="" decoding="async" draggable="false" style="top:${-p.offset}px;height:${w.height}px"></div>`).join("")}</div>`;
   }
-  window.addEventListener("scroll", queueWorldScenes, { passive: true });
-  window.addEventListener("resize", queueWorldScenes, { passive: true });
-  window.visualViewport?.addEventListener("resize", queueWorldScenes, { passive: true });
 
   function home(opt = {}) {
     const p = A.me(); if (!p) return profiles();
@@ -268,7 +261,7 @@
         <span class="muted small">ผ่านแล้ว ${done} ด่าน</span>
       </div>
       <div class="advmap" style="height:${H}px">
-        ${worldBands(STAGE_N,gap,H).map(w => `<div class="world-band" aria-hidden="true" data-world="${w.file}" style="top:${w.top}px;height:${w.height}px;background-image:url('assets/worlds/${w.file}.webp'),url('assets/isometric-terrain.webp')"><img class="world-scene" src="assets/worlds/${w.file}.webp" alt="" decoding="async" draggable="false"></div>`).join("")}
+        ${worldBands(STAGE_N,gap,H).map(w=>worldArt(w,gap,H)).join("")}
         <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none"><path class="road-edge" d="${path}"/><path class="road" d="${path}"/><path class="road-dash" d="${path}"/></svg>
         ${[0, 10, 20].map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">${A.DIFFS[bandOf(k)].icon} ${k === 0 ? worldOf(0).name + " · ช่วงง่าย" : ["ช่วงง่าย", "ช่วงกลาง", "ช่วงยาก"][k / 10]}</div>`).join("")}
         ${[...Array(STAGE_N).keys()].filter(k => k >= 30 && k % 10 === 0).map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">👑 ${k % WORLD_SIZE === 0 ? worldOf(k).name : "ช่วงตำนาน " + (k / 10 - 2)}</div>`).join("")}
@@ -296,11 +289,8 @@
       stageIntro(i);
     });
     const c = A.$app.querySelector(".node.current");
-    syncWorldScenes();
-    queueWorldScenes();
     if (cel) return celebrate(cel, pts, curIdx, p);
     if (c) c.scrollIntoView({ block: "center" });
-    queueWorldScenes();
   }
 
   // ฉลองผ่านด่านบนแผนที่: ดาวเด้ง → ตัวละครเดินไปด่านถัดไป → การ์ดสรุป
