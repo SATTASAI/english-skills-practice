@@ -97,18 +97,18 @@ body:has(.advmap) .mascot-wrap .mascot {filter:drop-shadow(0 2px 4px #2e392b);}
   filter:drop-shadow(0 0 2px #ffd66d); opacity:.94;
 }
 
-/* One viewport-sized scenic layer per 30 stages. Sticky background keeps
-   the original artwork proportions while the long playable path scrolls.
-   The layer is bounded by its own world, not repeated at difficulty changes. */
-.advmap {overflow:visible;}
-@supports (overflow:clip) {.advmap {overflow:clip;}}
-.advmap .world-band {position:absolute;inset-inline:0;pointer-events:none;z-index:0;background:#25413d;}
+/* Continuous world backgrounds: no sticky positioning or CSS URL variables. */
+.advmap {overflow:hidden;}
+.advmap .world-band {
+  position:absolute;left:0;right:0;overflow:hidden;pointer-events:none;z-index:0;
+  background-color:#25413d;background-size:cover;background-position:center;background-repeat:no-repeat;
+}
 .advmap .world-scene {
-  position:sticky;top:0;min-height:1px;height:min(100%,100vh);height:min(100%,100svh);
-  background-image:var(--scene);background-size:cover;background-position:center;background-repeat:no-repeat;
+  display:block;position:absolute;left:0;top:0;width:100%;height:min(100%,100vh);
+  object-fit:cover;object-position:center;max-width:none;max-height:none;pointer-events:none;
 }
 .advmap .world-band[data-world="02-volcanic-fortress"],
-.advmap .world-band[data-world="06-demon-kingdom"] {background:#3b2423;}
+.advmap .world-band[data-world="06-demon-kingdom"] {background-color:#3b2423;}
 .advmap .world-band[data-world="03-underwater-kingdom"],
-.advmap .world-band[data-world="05-cosmic-realm"] {background:#152f56;}
+.advmap .world-band[data-world="05-cosmic-realm"] {background-color:#152f56;}
 .advmap .band-label {max-width:92%;overflow:hidden;text-overflow:ellipsis;}
