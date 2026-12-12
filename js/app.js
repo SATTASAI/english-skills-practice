@@ -206,6 +206,13 @@
     }
   ];
   const worldOf = i => WORLDS[Math.floor(i / WORLD_SIZE) % WORLDS.length];
+  // ---------- ถ้วยรางวัลจบโลก (ทุก 30 ด่าน) ----------
+  // ภาพจาก agent สร้างภาพ: assets/trophies/<ไฟล์โลก>.webp และ assets/fx/warp-portal.webp (ยังไม่มีภาพ = ใช้ 🏆 / เอฟเฟกต์ CSS แทน)
+  const worldName = w => WORLDS[w % WORLDS.length].name + (w >= WORLDS.length ? ` รอบ ${Math.floor(w / WORLDS.length) + 1}` : "");
+  const trophyKey = w => `${A.me().level}:${w}`;
+  const hasTrophy = w => (A.me().trophies || []).includes(trophyKey(w));
+  const giveTrophy = w => { const p = A.me(); p.trophies ||= []; if (!hasTrophy(w)) { p.trophies.push(trophyKey(w)); A.save(); return true; } return false; };
+  const trophyImg = (w, cls = "trophy-img") => `<img class="${cls}" src="assets/trophies/${WORLDS[w % WORLDS.length].file}.webp" alt="ถ้วยรางวัล${worldName(w)}" onerror="this.outerHTML='<span class=&quot;${cls} trophy-emoji&quot;>🏆</span>'">`;
   function worldBands(count, gap, height) {
     return Array.from({length:Math.ceil(count / WORLD_SIZE)},(_,w)=>{
       const start=w*WORLD_SIZE,end=Math.min(count,start+WORLD_SIZE);
@@ -239,6 +246,8 @@
     endStage(); A.hush(); A.header("English Adventure");
     const lv = A.lvInfo(p.xp), L = A.L();
     let first = 0; while (starsAt(first) >= 1) first++;
+    // ผู้เล่นที่ผ่านด่านจบโลกมาก่อนมีระบบถ้วยรางวัล: มอบให้ย้อนหลัง (ไม่มีฉากมอบ)
+    for (let w = 0; (w + 1) * WORLD_SIZE <= first; w++) if (!(cel && cel.trophy === w)) giveTrophy(w);
     const STAGE_N = Math.max(BASE_N, Math.ceil((first + 6) / WORLD_SIZE) * WORLD_SIZE); // แสดงล่วงหน้าอย่างน้อย 5 ด่าน
     const gap = 104, H = STAGE_N * gap + 140;
     const pts = [...Array(STAGE_N).keys()].map(i => ({ x: 50 + Math.sin(i * 0.95) * 28, y: H - 80 - i * gap }));
@@ -275,6 +284,7 @@
           return `<button class="node ${open ? "" : "locked"} ${st ? "done" : ""} ${cel && cel.i === i ? "just-done" : ""} ${cel && cel.i + 1 === i && cel.unlocked ? "just-open" : ""} ${i === curIdx ? "current" : ""} ${s.boss ? "boss" : ""} d-${s.diff}" data-i="${i}" style="left:${q.x}%;top:${q.y}px">
             <span class="nnum">${i + 1}</span>
             ${open ? `<span class="nico">${s.sk.icon}</span>` : `<span class="nlock"></span>`}
+            ${(i + 1) % WORLD_SIZE === 0 ? `<span class="ntrophy ${hasTrophy((i + 1) / WORLD_SIZE - 1) ? "got" : ""}">${trophyImg((i + 1) / WORLD_SIZE - 1, "ntrophy-img")}</span>` : ""}
             ${open && st ? `<span class="nstars">${[0, 1, 2].map(k => `<i class="${k < st ? "on" : ""}"></i>`).join("")}</span>` : ""}
             ${i === curIdx ? `<span class="me-pin"${cel ? ' style="visibility:hidden"' : ""}>${p.avatar}</span>` : ""}
           </button>`;
@@ -290,6 +300,7 @@
     });
     const c = A.$app.querySelector(".node.current");
     if (cel) return celebrate(cel, pts, curIdx, p);
+    if (opt.warped != null) return warpArrive(opt.warped);
     if (c) c.scrollIntoView({ block: "center" });
   }
 
@@ -304,6 +315,7 @@
     map.appendChild(walker);
     const pin = A.$app.querySelector(".node.current .me-pin");
     const to = curIdx !== cel.i ? curIdx : null;
+    if (cel.trophy != null) { walker.remove(); return A.later(() => trophyShow(cel), 900); }
     A.later(() => {
       if (to == null) return showCard();
       const target = A.$app.querySelector(`.node[data-i="${to}"]`);
@@ -334,6 +346,62 @@
       const nx = card.querySelector("#celNext"); if (nx) nx.onclick = () => { close(); stageIntro(cel.i + 1); };
       card.querySelector("#celAgain").onclick = () => { close(); startStage(cel.i); };
     }
+  }
+
+  // ฉากมอบถ้วยรางวัลจบโลก → ปุ่มวาร์ป
+  function trophyShow(cel) {
+    const w = cel.trophy;
+    A.confetti(); A.sfx("win");
+    const el = document.createElement("div");
+    el.className = "trophy-wrap";
+    el.innerHTML = `
+      <div class="trophy-rays"></div>
+      <div class="trophy-card">
+        <div class="trophy-sub">พิชิตโลกที่ ${w + 1} สำเร็จ!</div>
+        <h2 class="trophy-title">${esc(worldName(w))}</h2>
+        <div class="trophy-hold">${trophyImg(w, "trophy-big")}</div>
+        <div class="trophy-name">ได้รับถ้วยรางวัลประจำโลก</div>
+        <div class="trophy-mini">
+          <span class="cel-stars">${[0, 1, 2].map(k => `<i class="${k < cel.stars ? "on" : ""}"></i>`).join("")}</span>
+          <span class="xp-gain">+${cel.xp} XP${cel.xpMult > 1 ? " ×2" : ""}</span>
+        </div>
+        ${cel.levelUp ? `<div class="levelup">เลเวลอัป! ตอนนี้เลเวล ${cel.levelUp}</div>` : ""}
+        ${cel.badges.map(b => `<div class="new-badge">${b.icon} เหรียญใหม่: <b>${b.name}</b></div>`).join("")}
+        <button class="btn big trophy-go" id="warpGo">✨ วาร์ปไป${esc(worldName(w + 1))}</button>
+      </div>`;
+    document.body.appendChild(el);
+    A.later(() => A.confetti(), 900);
+    A.onLeave = () => el.remove();
+    el.querySelector("#warpGo").onclick = () => { A.onLeave = null; el.remove(); warp(w + 1, () => home({ warped: (w + 1) * WORLD_SIZE })); };
+  }
+
+  // เอฟเฟกต์วาร์ป: พอร์ทัลหมุน ดาวพุ่งเข้าหา จอสั่น แสงวาบ แล้วพาไปด่านแรกของโลกใหม่
+  function warp(w, then) {
+    A.sfx("warp");
+    const el = document.createElement("div");
+    el.className = "warp-wrap";
+    el.innerHTML = `
+      <div class="warp-stars">${Array.from({ length: 70 }, () => {
+        const a = Math.random() * 360, d = (Math.random() * 0.9).toFixed(2), l = 30 + Math.random() * 60;
+        return `<i style="--a:${a}deg;--d:${d}s;--l:${l}vmax"></i>`;
+      }).join("")}</div>
+      <div class="warp-portal"><img src="assets/fx/warp-portal.webp" alt="" onerror="this.remove()"><span class="warp-core"></span></div>
+      <div class="warp-text">กำลังวาร์ปไป<br><b>${esc(worldName(w))}</b></div>
+      <div class="warp-flash"></div>`;
+    document.body.appendChild(el);
+    document.body.classList.add("warping");
+    setTimeout(() => A.sfx("win"), 2300);
+    setTimeout(() => { document.body.classList.remove("warping"); then(); }, 2700);
+    setTimeout(() => el.classList.add("out"), 2750);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  // มาถึงโลกใหม่: เลื่อนไปด่านแรกของโลก ด่านเปิดพร้อมแสงระเบิด
+  function warpArrive(i) {
+    const n = A.$app.querySelector(`.node[data-i="${i}"]`);
+    if (n) { n.scrollIntoView({ block: "center" }); n.classList.add("warp-arrive"); }
+    A.confetti(); A.sfx("pop");
+    A.toast(`ยินดีต้อนรับสู่${worldOf(i).name}! ด่าน ${i + 1} เปิดแล้ว`);
   }
 
   function menuSheet() {
@@ -592,8 +660,11 @@
       key: `${A.me().level}:${st.s.diff}:${st.s.sk.g}:${st.s.sk.m || ""}` });
     if (st.xpBonus) { A.me().xp += st.xpBonus; A.save(); res.xp += st.xpBonus; }
     A.hush();
+    // ผ่านด่านสุดท้ายของโลกครั้งแรก: มอบถ้วยรางวัล แล้ววาร์ปไปโลกถัดไป
+    const w = (st.i + 1) % WORLD_SIZE === 0 ? (st.i + 1) / WORLD_SIZE - 1 : -1;
+    const trophy = w >= 0 && giveTrophy(w) ? w : null;
     home({ celebrate: { i: st.i, stars, xp: res.xp, xpMult: st.xpMult, levelUp: res.levelUp, badges: res.newBadges,
-      h: lostH <= 1, t: timeRatio >= 0.3, unlocked: true } });
+      h: lostH <= 1, t: timeRatio >= 0.3, unlocked: true, trophy } });
   }
 
 
@@ -713,7 +784,14 @@
     const p = A.me();
     A.header("🏅 เหรียญตรา");
     const plays = p.plays;
+    const tw = Math.max(0, ...(p.trophies || []).filter(k => k.startsWith(p.level + ":")).map(k => +k.split(":")[1] + 1));
     A.render(`
+      <div class="card">
+        <h2>🏆 ถ้วยรางวัลประจำโลก</h2>
+        <div class="trophy-grid">
+          ${Array.from({ length: Math.min(WORLDS.length, Math.max(3, tw + 1)) }, (_, w) => `<div class="trophy-cell ${hasTrophy(w) ? "got" : ""}">${trophyImg(w, "trophy-sm")}<b>${esc(worldName(w))}</b><small>${hasTrophy(w) ? "ได้รับแล้ว" : `ผ่านด่าน ${(w + 1) * WORLD_SIZE}`}</small></div>`).join("")}
+        </div>
+      </div>
       <div class="badge-grid">
         ${A.BADGES.map(b => {
           const got = p.badges.includes(b.id);
