@@ -1,4 +1,4 @@
-// หน้าโหลดทรัพยากรก่อนเข้าเกม: โหลดภาพ/สคริปต์/สไตล์ทั้งหมดลงแคช ให้เล่นลื่นและเล่นออฟไลน์ได้
+// หน้าโหลดทรัพยากรก่อนเข้าเกม: รอแค่สคริปต์/สไตล์ แล้วโหลดภาพคำศัพท์ลงแคชต่อเบื้องหลัง ให้เล่นลื่นและเล่นออฟไลน์ได้
 (() => {
   "use strict";
   const A = window.App;
@@ -14,17 +14,22 @@
     "เล่นทุกวันวันละนิด เก่งขึ้นเร็วกว่าเล่นทีละเยอะ"
   ];
 
+  // โหลดเร็วครั้งแรก: รอแค่สคริปต์/สไตล์/ภาพพื้นหลัง (core) แล้วให้เริ่มเล่นได้เลย
+  // ภาพคำศัพท์โหลดต่อเบื้องหลัง เฉพาะระดับชั้นของผู้เล่นในเครื่อง (ยังไม่มีผู้เล่น = ป.1–3 ค่าเริ่มต้น)
   function urls() {
-    const set = new Set(EXTRA);
-    const add = x => x && set.add(`img/${x.pic || x.img}.webp?v=${A.IMG_V}`);
-    for (const L of Object.values(A.levels)) {
-      L.words.forEach(add); L.sentences.forEach(add); (L.passages || []).forEach(add);
-    }
+    const core = new Set(EXTRA), imgs = new Set();
     document.querySelectorAll("link[rel=stylesheet][href], script[src]").forEach(el => {
       const u = new URL(el.href || el.src, location.href);
-      if (u.origin === location.origin) set.add(el.getAttribute("href") || el.getAttribute("src"));
+      if (u.origin === location.origin) core.add(el.getAttribute("href") || el.getAttribute("src"));
     });
-    return [...set];
+    const add = x => x && imgs.add(`img/${x.pic || x.img}.webp?v=${A.IMG_V}`);
+    const me = A.me && A.me();
+    const lv = [...new Set([me && me.level, ...(A.db.profiles || []).map(p => p.level)].filter(Boolean))];
+    (lv.length ? lv : ["p13"]).forEach(k => {
+      const L = A.levels[k]; if (!L) return;
+      L.words.forEach(add); L.sentences.forEach(add); (L.passages || []).forEach(add);
+    });
+    return { core: [...core], imgs: [...imgs] };
   }
 
   const view = () => {
@@ -53,7 +58,7 @@
     return { el, stop: () => clearInterval(timer) };
   };
 
-  async function fetchAll(list, onStep) {
+  async function fetchAll(list, onStep, par = 12, keepAlso = null) {
     let cache = null;
     try { if ("caches" in window) cache = await caches.open(CACHE); } catch (e) { cache = null; }
     if (cache) {
@@ -82,27 +87,28 @@
       onStep(++done, list.length);
     };
     const worker = async () => { while (i < todo.length) await one(todo[i++]); };
-    await Promise.all(Array.from({ length: 6 }, worker));
-    if (cache && !failed) {
+    await Promise.all(Array.from({ length: par }, worker));
+    if (cache && !failed && keepAlso) {
       // ลบไฟล์รุ่นเก่าที่ไม่ใช้แล้ว (เช่น สคริปต์เลขเวอร์ชันเก่า)
-      const keep = new Set(list.map(abs));
-      cache.keys().then(rs => rs.forEach(r => keep.has(r.url) || cache.delete(r))).catch(() => {});
+      // (ภาพไม่ลบ: อาจเป็นภาพของระดับชั้นอื่นที่เคยโหลดไว้)
+      const keep = new Set([...list, ...keepAlso].map(abs));
+      cache.keys().then(rs => rs.forEach(r => keep.has(r.url) || r.url.includes("/img/") || cache.delete(r))).catch(() => {});
     }
     return { failed };
   }
 
   A.boot = start => {
-    const list = urls();
+    const { core, imgs } = urls();
     const v = view();
     const fill = A.byId("ldFill"), pct = A.byId("ldPct");
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
-    fetchAll(list, (d, n) => {
+    fetchAll(core, (d, n) => {
       const p = n ? Math.round(d / n * 100) : 100;
       fill.style.width = p + "%"; pct.textContent = `กำลังเตรียมด่าน… ${p}%`;
     }).then(({ failed }) => {
-      pct.textContent = failed
-        ? `พร้อมแล้ว (โหลดไม่ได้ ${failed} ไฟล์ ต่อเน็ตแล้วจะโหลดให้ใหม่)`
-        : "พร้อมแล้ว! เล่นออฟไลน์ได้";
+      pct.textContent = failed ? `พร้อมแล้ว (โหลดไม่ได้ ${failed} ไฟล์ ต่อเน็ตแล้วจะโหลดให้ใหม่)` : "พร้อมแล้ว!";
+      // ภาพคำศัพท์: โหลดต่อเบื้องหลังระหว่างเล่น (ภาพที่ยังไม่มีในเครื่องจะโหลดตอนแสดงผลตามปกติ)
+      fetchAll(imgs, () => {}, 6, core).catch(() => {});
       const go = A.byId("ldGo");
       go.hidden = false; go.focus();
       go.onclick = () => {
