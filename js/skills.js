@@ -53,8 +53,120 @@
   };
 
   // ---------- พูด ----------
+  // พูดคำศัพท์ = มินิเกมหลอดพลัง: พูดถูก/ใกล้เคียงหลอดขึ้น พูดผิดหลอดลด เต็มแล้วระเบิด = ผ่าน (ไม่แสดงตัวเลขแต้ม)
+  const speakBar = ctx => {
+    const MAX = 500, GAIN = { good: 25, near: 15, bad: -15 }, STEPS = Math.ceil(MAX / GAIN.good);
+    const th = { easy: [35, 55], medium: [45, 65], hard: [55, 75] }[ctx.diff];
+    const grade = pct => pct >= th[1] ? "good" : pct >= th[0] ? "near" : "bad";
+    const [gate, ans] = hooks(ctx);
+    const pool = ctx.words.length ? ctx.words : ctx.allWords;
+    let bag = [], last = null, pts = 0, adv = 0, good = 0, attempts = 0, over = false;
+    const draw = () => {
+      if (!bag.length) bag = shuffle(pool.slice());
+      let w = bag.pop();
+      if (w === last && bag.length) { bag.unshift(w); w = bag.pop(); }
+      last = w; ctx.used && ctx.used.add(w.en);
+      return w;
+    };
+    const finish = () => { over = true; ctx.done(good, Math.max(1, attempts)); };
+    const next = () => {
+      if (over) return;
+      const item = draw();
+      let rec = null, tries = 0, wrongHere = 0, busy = false;
+      A.render(A.shell(`
+        ${!A.canListen ? `<div class="warn">เบราว์เซอร์นี้จับเสียงพูดไม่ได้ — ประเมินตนเองด้วยปุ่มด้านล่าง</div>` : ""}
+        <div class="card center pop-in">
+          <div class="pbar" id="pbar"><div class="pbar-fill" id="pfill" style="width:${pts / MAX * 100}%"></div><span class="pbar-ico">💥</span></div>
+          <p class="muted">${ctx.diff === "hard" ? "อ่านออกเสียงเอง (กดฟังได้ถ้าไม่แน่ใจ)" : "ฟังตัวอย่าง แล้วพูดตาม"} · พูดให้หลอดพลังเต็มจนระเบิด!</p>
+          <div class="big-pic bob">${A.img(item)}</div>
+          <div class="prompt">${esc(item.en)}</div>
+          ${ctx.diff !== "hard" ? `<div class="th">${esc(item.th)}</div>` : ""}
+          ${playRow()}
+          <div class="play-row">
+            ${A.canListen ? `<button class="btn big mic" id="mic">🎤 กดแล้วพูด</button>`
+              : [["good", "พูดได้ดี"], ["near", "เกือบแล้ว"], ["bad", "ยังไม่ได้"]].map(([g, t]) => `<button class="btn alt" data-self="${g}">${t}</button>`).join("")}
+          </div>
+          ${A.canListen ? `<p class="mic-tip">พูดใกล้ไมค์ ดัง ๆ ชัด ๆ · ระบบหยุดฟังเองเมื่อพูดจบ</p>` : ""}
+          <div class="muted small" id="asr"></div>
+          <div class="heard" id="heard"></div>
+          <div class="feedback" id="fb"></div>
+          <div class="muted small" id="dbg" style="font-size:11px;opacity:.6;word-break:break-all"></div>
+        </div>
+        <div class="actions"><button class="btn alt" id="skipBtn">ข้ามคำนี้ ⏭</button></div>`));
+      const hp = A.$app.querySelector(".hud .progress"); if (hp) hp.style.display = "none";
+      const mic = A.byId("mic");
+      if (A.canRec) {
+        const show = a => {
+          const el = A.byId("asr"); if (!el) return;
+          el.textContent = a.state === "loading" ? `กำลังโหลดตัวตรวจเสียงในเครื่อง ${a.pct}% (ครั้งแรกครั้งเดียว)` : a.state === "ready" ? "✓ ตรวจเสียงในเครื่อง" : "";
+        };
+        A.asr.onChange = show; A.asrPrepare(); show(A.asr);
+      }
+      const lockMic = on => { if (!mic) return; mic.disabled = on; mic.classList.toggle("wait", on); mic.textContent = on ? "🔊 ฟังก่อนนะ…" : (tries ? "🎤 พูดอีกครั้ง" : "🎤 กดแล้วพูด"); };
+      const say = slow => {
+        if (rec) { try { rec.abort(); } catch {} rec = null; }
+        lockMic(true); A.speak(item.en, slow, null, () => { if (mic && mic.isConnected) lockMic(false); });
+      };
+      A.byId("play").onclick = () => say(false);
+      const sl = A.byId("slow"); if (sl) sl.onclick = () => say(true);
+      if (ctx.diff !== "hard") { lockMic(true); A.later(() => say(false), 60); }
+      A.onLeave = () => { if (rec) rec.abort(); };
+      const moveOn = ms => { busy = true; A.later(() => { if (over) return; adv++; gate(next, adv, STEPS); }, ms); };
+      const apply = g => {
+        if (busy || over) return;
+        attempts++;
+        if (g === "good") good++; else if (g === "near") good += 0.5;
+        pts = Math.max(0, Math.min(MAX, pts + GAIN[g]));
+        const bar = A.byId("pbar"), fill = A.byId("pfill");
+        fill.style.width = pts / MAX * 100 + "%";
+        bar.classList.remove("up", "down"); void bar.offsetWidth; bar.classList.add(g === "bad" ? "down" : "up");
+        const ok = g !== "bad";
+        fb(ok, g === "good" ? "ยอดเยี่ยม! หลอดพลังพุ่งขึ้น" : g === "near" ? "ใกล้เคียงแล้ว! หลอดเพิ่มขึ้น" : "ยังไม่ใช่ หลอดลดลง ลองฟังแล้วพูดใหม่นะ");
+        A.sfx(ok ? "ok" : "bad"); A.react(ok);
+        ans(ok, { noHeart: true });
+        if (pts >= MAX) {
+          busy = true; bar.classList.add("boom"); A.sfx("win"); A.confetti && A.confetti();
+          fb(true, "💥 หลอดพลังระเบิด! ผ่านด่านแล้ว");
+          return A.later(finish, 1400);
+        }
+        if (ok) return moveOn(900);
+        if (++wrongHere >= 3) { fb(false, "ไม่เป็นไร ไปคำใหม่กันนะ"); return moveOn(1400); }
+        if (ctx.diff !== "hard") A.later(() => { if (!busy && !over && mic && mic.isConnected) say(false); }, 1100);
+      };
+      if (mic) mic.onclick = () => {
+        if (busy) return;
+        if (rec) { try { rec.stop(); } catch {} return; }
+        A.hush();
+        tries++;
+        mic.classList.add("rec"); mic.textContent = "⏺ กำลังฟัง… พูดได้เลย";
+        A.byId("heard").textContent = "";
+        rec = A.listenOnce(alts => {
+          const sim = Math.max(0, ...alts.map(a => A.similarity(item.en, a)));
+          A.byId("heard").textContent = `ได้ยินว่า: "${alts[0] || ""}"`;
+          apply(grade(Math.round(sim * 100)));
+        }, (gotResult, err) => {
+          rec = null;
+          const m = A.byId("mic"); if (m) { m.classList.remove("rec"); m.textContent = "🎤 พูดอีกครั้ง"; }
+          // ไม่ได้ยินเสียง/ปัญหาจากเครื่อง: หลอดไม่ลด
+          if (!gotResult && (!err || err !== "aborted")) {
+            fb(false, "ไม่ได้ยินเสียง ลองพูดดัง ๆ ใกล้ไมค์อีกครั้ง");
+            const d = A.byId("dbg"); if (d) d.textContent = `ครั้ง ${tries} · ${(A.srLog || []).join(" ")} · tts:${(A.ttsLog || []).slice(-3).join(",")}`;
+          }
+        }, { maxMs: 5000, onInterim: t => { const h = A.byId("heard"); if (h) h.textContent = `กำลังได้ยิน: "${t}"`; } });
+      };
+      A.$app.querySelectorAll("[data-self]").forEach(b => b.onclick = () => apply(b.dataset.self));
+      A.byId("skipBtn").onclick = () => {
+        if (busy || over) return;
+        if (rec) { try { rec.abort(); } catch {} rec = null; }
+        moveOn(0);
+      };
+    };
+    next();
+  };
+
   G.speak = (ctx, mode) => {
-    const pool = mode === "sentence" ? ctx.sentences : ctx.words;
+    if (mode !== "sentence") return speakBar(ctx);
+    const pool = ctx.sentences;
     const qs = pick(pool, Math.min(6, pool.length));
     qs.forEach(q => ctx.used && ctx.used.add(q.en));
     const th = { easy: [35, 55, 75], medium: [45, 65, 82], hard: [55, 75, 90] }[ctx.diff];
