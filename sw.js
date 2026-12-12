@@ -1,5 +1,5 @@
 // แคชไฟล์ไว้ในเครื่อง ให้เปิดเร็วและภาพไม่ต้องโหลดใหม่
-const CACHE = "esp-v23";
+const CACHE = "esp-v24";
 self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && !k.startsWith("esp-img-") && !k.includes("transformers")).map(k => caches.delete(k)))).then(() => self.clients.claim())
