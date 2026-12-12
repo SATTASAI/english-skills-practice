@@ -78,7 +78,7 @@
       A.render(A.shell(`
         ${!A.canListen ? `<div class="warn">เบราว์เซอร์นี้จับเสียงพูดไม่ได้ — ประเมินตนเองด้วยปุ่มด้านล่าง</div>` : ""}
         <div class="card center pop-in">
-          <div class="pbar" id="pbar"><div class="pbar-fill" id="pfill" style="width:0%"></div><span class="pbar-ico">💥</span></div>
+          <div class="pbar" id="pbar"><div class="pbar-ghost" id="pghost" style="width:0%"></div><div class="pbar-fill" id="pfill" style="width:0%"></div><span class="pbar-ico">💥</span></div>
           <p class="muted">${ctx.diff === "hard" ? "อ่านออกเสียงเอง (กดฟังได้ถ้าไม่แน่ใจ)" : "ฟังตัวอย่าง แล้วพูดตาม"} · พูดคำนี้รัว ๆ ให้หลอดพลังเต็มจนระเบิด!</p>
           <div class="big-pic bob">${A.img(item)}</div>
           <div class="prompt">${esc(item.en)}</div>
@@ -109,7 +109,10 @@
         mic.disabled = speaking; mic.classList.toggle("wait", speaking); mic.classList.toggle("rec", live && !speaking);
         mic.textContent = speaking ? "🔊 ฟังก่อนนะ…" : live ? "⏹ หยุดไมค์ · กำลังฟัง พูดรัว ๆ ได้เลย" : "🎤 เปิดไมค์ค้าง";
       };
-      const stopRec = () => { const r = rec; rec = null; if (r && r.h) { try { r.h.abort(); } catch {} } };
+      // หลอดเงา: ขึ้นทันทีตามเสียงที่เข้าไมค์ระหว่างพูด แล้วกลับไปเท่าหลอดจริงเมื่อตรวจเสร็จ
+      let ghost = 0;
+      const setGhost = v => { ghost = Math.max(pts, Math.min(MAX, v)); const g = A.byId("pghost"); if (g) g.style.width = ghost / MAX * 100 + "%"; };
+      const stopRec = () => { const r = rec; rec = null; setGhost(pts); if (r && r.h) { try { r.h.abort(); } catch {} } };
       // ฟังต่อเนื่อง: จบหนึ่งช่วงพูดแล้วเริ่มฟังช่วงใหม่เองจนกว่าจะกดหยุด หลอดระเบิด หรือออกจากหน้า
       const listen = () => {
         if (!live || busy || over || speaking || rec || !here()) return;
@@ -125,7 +128,7 @@
           apply(gs.length ? gs : ["bad"]);
         }, (got, err) => {
           if (rec !== cur) return;
-          rec = null;
+          rec = null; setGhost(pts);
           if (!got && FATAL.includes(err)) { live = false; micUI(); A.toast(A.SR_TIPS[err] || "เปิดไมค์ไม่สำเร็จ"); return; }
           if (got) fails = 0;
           else if (err === "network" || err === "server") {
@@ -133,7 +136,9 @@
           }
           if (!got && err && err !== "no-speech") { const d = A.byId("dbg"); if (d) d.textContent = `${(A.srLog || []).join(" ")}`; }
           A.later(listen, 120);
-        }, { quiet: true, maxMs: 6000, onInterim: t => { const h = A.byId("heard"); if (h) h.textContent = `กำลังได้ยิน: "${t}"`; } });
+        }, { quiet: true, maxMs: 6000, silenceMs: 400, reuseFloor: true,
+          onLoud: ms => { if (rec === cur && !busy) setGhost(ghost + ms * GAIN.good / 450); }, // พูดราว 0.45 วิ ≈ 1 คำ
+          onInterim: t => { const h = A.byId("heard"); if (h) h.textContent = `กำลังได้ยิน: "${t}"`; } });
       };
       const say = slow => {
         stopRec(); speaking = true; micUI();
@@ -155,7 +160,7 @@
           if (pts >= MAX) break;
         }
         const bar = A.byId("pbar"), fill = A.byId("pfill");
-        fill.style.width = pts / MAX * 100 + "%";
+        fill.style.width = pts / MAX * 100 + "%"; setGhost(pts);
         bar.classList.remove("up", "down"); void bar.offsetWidth; bar.classList.add(gain ? "up" : "down");
         fb(gain, gain ? (gs.includes("good") ? "ยอดเยี่ยม! หลอดพลังพุ่งขึ้น" : "ใกล้เคียงแล้ว! หลอดเพิ่มขึ้น") : "ยังไม่ใช่ หลอดลดลง ลองฟังแล้วพูดใหม่นะ");
         A.sfx(gain ? "ok" : "bad"); A.react(gain);

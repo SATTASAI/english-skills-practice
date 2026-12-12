@@ -415,7 +415,9 @@
     return String((out && out.text) || "").replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   };
 
-  const listenRec = (onResult, onEnd, { onInterim, maxMs = 6000, quiet: hush = false } = {}) => {
+  // ระดับเสียงพื้นหลังล่าสุด: โหมดไมค์ค้างใช้ค่าเดิมต่อ ไม่ต้องวัดใหม่ทุกช่วง (ถ้าเด็กพูดต่อเนื่อง การวัดใหม่จะวัดได้เสียงพูดแทนพื้นหลัง)
+  let micFloor = 0;
+  const listenRec = (onResult, onEnd, { onInterim, onLoud, maxMs = 6000, silenceMs = 900, reuseFloor = false, quiet: hush = false } = {}) => {
     let cancelled = false, ended = false, stopped = false, stream = null, src = null, node = null, timer = 0;
     const chunks = [], t0 = Date.now(), log = A.srLog = ["rec"];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
@@ -431,6 +433,7 @@
       onEnd(done, cancelled ? "aborted" : err);
     };
     let speech = false, quiet = 0, floor = 0, floorN = 0, rate = 48000;
+    if (reuseFloor && micFloor) { floor = micFloor; floorN = 3; }
     const send = () => {
       if (stopped) return; stopped = true; clearTimeout(timer);
       const wasCancelled = cancelled; cleanup();
@@ -479,10 +482,10 @@
         let sum = 0; for (let k = 0; k < d.length; k++) sum += d[k] * d[k];
         const rms = Math.sqrt(sum / d.length);
         // ช่วงแรก ~0.25 วิ วัดเสียงรบกวนพื้นหลัง แล้วถือว่าเริ่มพูดเมื่อดังกว่าพื้นหลังชัดเจน
-        if (floorN < 3) { floor = (floor * floorN + rms) / ++floorN; return; }
+        if (floorN < 3) { floor = (floor * floorN + rms) / ++floorN; if (floorN === 3) micFloor = floor; return; }
         const loud = rms > Math.max(0.015, floor * 2.5);
-        if (loud) { if (!speech) { speech = true; L("speech+"); onInterim && onInterim("🎙️ …"); } quiet = 0; }
-        else if (speech && (quiet += dur) >= 900) { L("speech-"); send(); } // เงียบ 0.9 วิหลังพูด = พูดจบ
+        if (loud) { if (!speech) { speech = true; L("speech+"); onInterim && onInterim("🎙️ …"); } quiet = 0; onLoud && onLoud(dur); }
+        else if (speech && (quiet += dur) >= silenceMs) { L("speech-"); send(); } // เงียบตามกำหนด (ปกติ 0.9 วิ) หลังพูด = พูดจบ
       };
       src.connect(node); node.connect(micAC.destination);
     }).catch(e => end(false, e && e.name === "NotAllowedError" ? "not-allowed" : "audio-capture"));
