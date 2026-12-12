@@ -596,3 +596,20 @@ body.warping #app { animation: shake .3s 4 .9s; }
 .trophy-cell b { display: block; font-size: .8rem; margin-top: 4px; }
 .trophy-cell small { font-size: .7rem; color: var(--muted, #777); }
 .trophy-sm { width: 56px; height: 56px; font-size: 44px; }
+
+/* ---------- แผนที่ทีละโลก: ปุ่มเลือกโลก + พอร์ทัลวาร์ปบนสุด ---------- */
+.world-nav { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 8px; border-radius: 12px; background: #142d45d9; border: 1px solid #be9854; color: #f5e6c4; }
+.world-nav .wn-name { flex: 1; text-align: center; line-height: 1.15; }
+.world-nav .wn-name small { display: block; font-size: .72rem; opacity: .8; }
+.world-nav .wn-name b { font-size: 1rem; color: #ffe27a; }
+.world-nav .wn-btn { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #dcb45c; background: radial-gradient(circle at 35% 30%, #3b6fa0, #173a5e); color: #fff; font-size: 1rem; cursor: pointer; }
+.world-nav .wn-btn:disabled { opacity: .35; cursor: default; }
+.advmap .map-portal { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; }
+.advmap .map-portal .mp-ring { position: relative; width: 116px; height: 116px; border-radius: 50%; display: block; }
+.advmap .map-portal .mp-ring::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: conic-gradient(#7b5cff, #3ad1ff, #8affc1, #ffe066, #ff7ad9, #7b5cff); -webkit-mask: radial-gradient(circle, transparent 38%, #000 41%, #000 64%, transparent 70%); mask: radial-gradient(circle, transparent 38%, #000 41%, #000 64%, transparent 70%); animation: spin 3s linear infinite; }
+.advmap .map-portal .mp-ring img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: spin 6s linear infinite; }
+.advmap .map-portal .mp-label { max-width: 220px; padding: 4px 12px; border-radius: 999px; background: #142d45e6; border: 1px solid #be9854; color: #f5e6c4; font-size: .8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.advmap .map-portal:not(.open) .mp-ring { filter: grayscale(.9) brightness(.7); }
+.advmap .map-portal:not(.open) .mp-ring::before, .advmap .map-portal:not(.open) .mp-ring img { animation-duration: 14s; }
+.advmap .map-portal.open .mp-ring { filter: drop-shadow(0 0 16px #c86bff) drop-shadow(0 0 30px #7b5cff); animation: pulse 1.6s infinite; }
+.advmap .map-portal.open .mp-label { background: linear-gradient(90deg, #7b5cff, #c86bff); color: #fff; border-color: #fff3; }

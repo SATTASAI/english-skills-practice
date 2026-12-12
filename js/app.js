@@ -213,15 +213,6 @@
   const hasTrophy = w => (A.me().trophies || []).includes(trophyKey(w));
   const giveTrophy = w => { const p = A.me(); p.trophies ||= []; if (!hasTrophy(w)) { p.trophies.push(trophyKey(w)); A.save(); return true; } return false; };
   const trophyImg = (w, cls = "trophy-img") => `<img class="${cls}" src="assets/trophies/${WORLDS[w % WORLDS.length].file}.webp" alt="ถ้วยรางวัล${worldName(w)}" onerror="this.outerHTML='<span class=&quot;${cls} trophy-emoji&quot;>🏆</span>'">`;
-  function worldBands(count, gap, height) {
-    return Array.from({length:Math.ceil(count / WORLD_SIZE)},(_,w)=>{
-      const start=w*WORLD_SIZE,end=Math.min(count,start+WORLD_SIZE);
-      const bottom=start===0?height:height-80-(start-.5)*gap;
-      const top=end===count?0:height-80-(end-.5)*gap;
-      return {start,end,top,height:bottom-top,...worldOf(start)};
-    });
-  }
-
 
   // Each world has three independently clipped, edge-aligned sections of a
   // single panorama atlas. All sections share the same camera transform.
@@ -248,13 +239,22 @@
     let first = 0; while (starsAt(first) >= 1) first++;
     // ผู้เล่นที่ผ่านด่านจบโลกมาก่อนมีระบบถ้วยรางวัล: มอบให้ย้อนหลัง (ไม่มีฉากมอบ)
     for (let w = 0; (w + 1) * WORLD_SIZE <= first; w++) if (!(cel && cel.trophy === w)) giveTrophy(w);
-    const STAGE_N = Math.max(BASE_N, Math.ceil((first + 6) / WORLD_SIZE) * WORLD_SIZE); // แสดงล่วงหน้าอย่างน้อย 5 ด่าน
-    const gap = 104, H = STAGE_N * gap + 140;
-    const pts = [...Array(STAGE_N).keys()].map(i => ({ x: 50 + Math.sin(i * 0.95) * 28, y: H - 80 - i * gap }));
-    const path = pts.map((q, i) => i ? `C${pts[i - 1].x} ${pts[i - 1].y - gap / 2} ${q.x} ${q.y + gap / 2} ${q.x} ${q.y}` : `M${q.x} ${q.y}`).join(" ");
-    const cur = Math.max(0, [...Array(STAGE_N).keys()].findIndex(i => isOpen(i) && starsAt(i) < 1));
-    const curIdx = cur < 0 ? STAGE_N - 1 : cur;
-    const done = [...Array(STAGE_N).keys()].filter(i => starsAt(i) >= 1).length;
+    // แผนที่แสดงทีละโลก (EP ละ 30 ด่าน) ไม่ต่อกัน · จบโลกแล้ววาร์ปผ่านพอร์ทัลไปโลกใหม่ · ◀ ▶ ดูโลกที่ไปถึงแล้ว
+    const curIdx = first, maxW = Math.floor(first / WORLD_SIZE);
+    const W = Math.max(0, Math.min(maxW, opt.world ?? (cel ? Math.floor(cel.i / WORLD_SIZE) : maxW)));
+    const base = W * WORLD_SIZE, gap = 104, H = WORLD_SIZE * gap + 140;
+    const local = [...Array(WORLD_SIZE).keys()].map(j => ({ x: 50 + Math.sin(j * 0.95) * 28, y: H - 80 - j * gap }));
+    const pts = []; local.forEach((q, j) => { pts[base + j] = q; }); // ใช้เลขด่านจริงเป็นดัชนี
+    const ids = [...Array(WORLD_SIZE).keys()].map(j => base + j);
+    const path = local.map((q, j) => j ? `C${local[j - 1].x} ${local[j - 1].y - gap / 2} ${q.x} ${q.y + gap / 2} ${q.x} ${q.y}` : `M${q.x} ${q.y}`).join(" ");
+    let done = 0; for (let i = 0; i < first + WORLD_SIZE; i++) if (starsAt(i) >= 1) done++;
+    const portalOpen = starsAt(base + WORLD_SIZE - 1) >= 1;
+    const labels = [0, 10, 20].map(j => {
+      const k = base + j;
+      const text = W === 0 ? `${A.DIFFS[bandOf(k)].icon} ${j === 0 ? worldOf(0).name + " · ช่วงง่าย" : ["ช่วงง่าย", "ช่วงกลาง", "ช่วงยาก"][j / 10]}`
+        : `👑 ${j === 0 ? worldOf(k).name : "ช่วงตำนาน " + (k / 10 - 2)}`;
+      return `<div class="band-label" style="top:${pts[k].y + 34}px">${text}</div>`;
+    }).join("");
     A.render(`
       <div class="adv-top pop-in">
         <span class="av big">${p.avatar}</span>
@@ -269,18 +269,25 @@
         <div class="seg small" id="lvseg">${Object.values(A.levels).map(x => `<button data-lv="${x.key}" class="${x.key === p.level ? "on" : ""}">${x.name}</button>`).join("")}</div>
         <span class="muted small">ผ่านแล้ว ${done} ด่าน</span>
       </div>
+      <div class="world-nav">
+        <button class="wn-btn" id="wPrev" ${W > 0 ? "" : "disabled"} aria-label="โลกก่อนหน้า">◀</button>
+        <div class="wn-name"><small>โลกที่ ${W + 1}</small><b>${esc(worldName(W))}</b></div>
+        <button class="wn-btn" id="wNext" ${W < maxW ? "" : "disabled"} aria-label="โลกถัดไป">▶</button>
+      </div>
       <div class="advmap" style="height:${H}px">
-        ${worldBands(STAGE_N,gap,H).map(w=>worldArt(w,gap,H)).join("")}
+        ${worldArt({ start: 0, end: WORLD_SIZE, top: 0, height: H, ...worldOf(base) }, gap, H)}
         <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none"><path class="road-edge" d="${path}"/><path class="road" d="${path}"/><path class="road-dash" d="${path}"/></svg>
-        ${[0, 10, 20].map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">${A.DIFFS[bandOf(k)].icon} ${k === 0 ? worldOf(0).name + " · ช่วงง่าย" : ["ช่วงง่าย", "ช่วงกลาง", "ช่วงยาก"][k / 10]}</div>`).join("")}
-        ${[...Array(STAGE_N).keys()].filter(k => k >= 30 && k % 10 === 0).map(k => `<div class="band-label" style="top:${pts[k].y + 34}px">👑 ${k % WORLD_SIZE === 0 ? worldOf(k).name : "ช่วงตำนาน " + (k / 10 - 2)}</div>`).join("")}
-        ${[...Array(STAGE_N).keys()].filter(i => i % 3 === 0).map(i => {
+        ${labels}
+        ${ids.filter(i => i % 3 === 0).map(i => {
           const t = stageInfo(i).topic, side = pts[i].x > 50 ? "left" : "right";
           return `<div class="zone ${side}" style="top:${pts[i].y - 30}px">${A.img(t.cover, "zimg")}<span>${t.name}</span></div>`;
         }).join("")}
-        <div class="castle" style="top:6px">🏆</div>
-        ${pts.map((q, i) => {
-          const s = stageInfo(i), open = isOpen(i), st = starsAt(i);
+        <button class="map-portal ${portalOpen ? "open" : ""}" id="portal" aria-label="พอร์ทัลวาร์ป">
+          <span class="mp-ring"><img src="assets/fx/warp-portal.webp" alt="" onerror="this.remove()"></span>
+          <span class="mp-label">${portalOpen ? `✨ วาร์ปไป${esc(worldName(W + 1))}` : `🔒 ผ่านด่าน ${base + WORLD_SIZE} เพื่อเปิดพอร์ทัล`}</span>
+        </button>
+        ${ids.map(i => {
+          const q = pts[i], s = stageInfo(i), open = isOpen(i), st = starsAt(i);
           return `<button class="node ${open ? "" : "locked"} ${st ? "done" : ""} ${cel && cel.i === i ? "just-done" : ""} ${cel && cel.i + 1 === i && cel.unlocked ? "just-open" : ""} ${i === curIdx ? "current" : ""} ${s.boss ? "boss" : ""} d-${s.diff}" data-i="${i}" style="left:${q.x}%;top:${q.y}px">
             <span class="nnum">${i + 1}</span>
             ${open ? `<span class="nico">${s.sk.icon}</span>` : `<span class="nlock"></span>`}
@@ -291,6 +298,12 @@
         }).join("")}
       </div>
       ${A.mascotHTML(done ? `ด่าน ${curIdx + 1} รออยู่!` : `สวัสดี ${p.name}! แตะด่าน 1 เพื่อเริ่มผจญภัย`)}`);
+    A.byId("wPrev").onclick = () => W > 0 && home({ world: W - 1 });
+    A.byId("wNext").onclick = () => W < maxW && home({ world: W + 1 });
+    A.byId("portal").onclick = () => {
+      if (!portalOpen) { A.toast(`ผ่านด่าน ${base + WORLD_SIZE} ก่อน แล้วพอร์ทัลจะเปิด`); A.sfx("bad"); return; }
+      warp(W + 1, () => home({ warped: base + WORLD_SIZE, world: W + 1 }));
+    };
     A.$app.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { p.level = b.dataset.lv; A.save(); home(); });
     A.byId("menuBtn").onclick = menuSheet;
     A.$app.querySelectorAll(".node").forEach(b => b.onclick = () => {
@@ -314,7 +327,7 @@
     walker.style.left = pts[cel.i].x + "%"; walker.style.top = pts[cel.i].y + "px";
     map.appendChild(walker);
     const pin = A.$app.querySelector(".node.current .me-pin");
-    const to = curIdx !== cel.i ? curIdx : null;
+    const to = curIdx !== cel.i && pts[curIdx] ? curIdx : null; // ด่านถัดไปอยู่อีกโลก: ไม่เดิน แสดงการ์ดเลย
     if (cel.trophy != null) { walker.remove(); return A.later(() => trophyShow(cel), 900); }
     A.later(() => {
       if (to == null) return showCard();
@@ -372,7 +385,7 @@
     document.body.appendChild(el);
     A.later(() => A.confetti(), 900);
     A.onLeave = () => el.remove();
-    el.querySelector("#warpGo").onclick = () => { A.onLeave = null; el.remove(); warp(w + 1, () => home({ warped: (w + 1) * WORLD_SIZE })); };
+    el.querySelector("#warpGo").onclick = () => { A.onLeave = null; el.remove(); warp(w + 1, () => home({ warped: (w + 1) * WORLD_SIZE, world: w + 1 })); };
   }
 
   // เอฟเฟกต์วาร์ป: พอร์ทัลหมุน ดาวพุ่งเข้าหา จอสั่น แสงวาบ แล้วพาไปด่านแรกของโลกใหม่
