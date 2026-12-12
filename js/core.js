@@ -334,22 +334,6 @@
     const hit = T.reduce((a, w) => a + Math.max(...Hd.map(x => wordSim(w, x) >= 0.75 ? 1 : 0)), 0) / T.length;
     return Math.max(whole, hit);
   };
-  // พูดรัว ๆ: นับว่าในเสียงหนึ่งช่วงพูดคำเป้าหมายกี่ครั้ง คืนค่าความคล้าย (0–1) ของแต่ละครั้ง
-  A.hits = (target, heard, min = 0.3) => {
-    const T = canon(target), Hd = canon(heard), out = [];
-    if (!T.length || !Hd.length) return out;
-    const t = T.join("");
-    for (let i = 0; i < Hd.length;) {
-      let best = 0, len = 1;
-      for (const n of [T.length, T.length + 1, T.length - 1]) {
-        if (n < 1 || i + n > Hd.length) continue;
-        const v = wordSim(t, Hd.slice(i, i + n).join(""));
-        if (v > best) { best = v; len = n; }
-      }
-      if (best >= min) { out.push(best); i += len; } else i++;
-    }
-    return out;
-  };
   A.SR_TIPS = {
     "not-allowed": "อนุญาตไมโครโฟนก่อนนะ (iPhone: ตั้งค่า > Safari > ไมโครโฟน > อนุญาต)",
     "service-not-allowed": "เปิดการป้อนตามคำบอกก่อนนะ (ตั้งค่า > ทั่วไป > แป้นพิมพ์ > เปิดใช้การป้อนตามคำบอก)",
@@ -415,9 +399,7 @@
     return String((out && out.text) || "").replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   };
 
-  // ระดับเสียงพื้นหลังล่าสุด: โหมดไมค์ค้างใช้ค่าเดิมต่อ ไม่ต้องวัดใหม่ทุกช่วง (ถ้าเด็กพูดต่อเนื่อง การวัดใหม่จะวัดได้เสียงพูดแทนพื้นหลัง)
-  let micFloor = 0;
-  const listenRec = (onResult, onEnd, { onInterim, onLoud, maxMs = 6000, silenceMs = 900, reuseFloor = false, quiet: hush = false } = {}) => {
+  const listenRec = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
     let cancelled = false, ended = false, stopped = false, stream = null, src = null, node = null, timer = 0;
     const chunks = [], t0 = Date.now(), log = A.srLog = ["rec"];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
@@ -429,11 +411,10 @@
     };
     const end = (done, err) => {
       if (ended) return; ended = true; clearTimeout(timer); A.recording = false; cleanup(); L("end" + (err ? ":" + err : ""));
-      if (!done && !cancelled && !hush) A.toast(A.SR_TIPS[err] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
+      if (!done && !cancelled) A.toast(A.SR_TIPS[err] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
       onEnd(done, cancelled ? "aborted" : err);
     };
     let speech = false, quiet = 0, floor = 0, floorN = 0, rate = 48000;
-    if (reuseFloor && micFloor) { floor = micFloor; floorN = 3; }
     const send = () => {
       if (stopped) return; stopped = true; clearTimeout(timer);
       const wasCancelled = cancelled; cleanup();
@@ -482,10 +463,10 @@
         let sum = 0; for (let k = 0; k < d.length; k++) sum += d[k] * d[k];
         const rms = Math.sqrt(sum / d.length);
         // ช่วงแรก ~0.25 วิ วัดเสียงรบกวนพื้นหลัง แล้วถือว่าเริ่มพูดเมื่อดังกว่าพื้นหลังชัดเจน
-        if (floorN < 3) { floor = (floor * floorN + rms) / ++floorN; if (floorN === 3) micFloor = floor; return; }
+        if (floorN < 3) { floor = (floor * floorN + rms) / ++floorN; return; }
         const loud = rms > Math.max(0.015, floor * 2.5);
-        if (loud) { if (!speech) { speech = true; L("speech+"); onInterim && onInterim("🎙️ …"); } quiet = 0; onLoud && onLoud(dur); }
-        else if (speech && (quiet += dur) >= silenceMs) { L("speech-"); send(); } // เงียบตามกำหนด (ปกติ 0.9 วิ) หลังพูด = พูดจบ
+        if (loud) { if (!speech) { speech = true; L("speech+"); onInterim && onInterim("🎙️ …"); } quiet = 0; }
+        else if (speech && (quiet += dur) >= 900) { L("speech-"); send(); } // เงียบ 0.9 วิหลังพูด = พูดจบ
       };
       src.connect(node); node.connect(micAC.destination);
     }).catch(e => end(false, e && e.name === "NotAllowedError" ? "not-allowed" : "audio-capture"));
@@ -501,7 +482,7 @@
     if (A.canRec) return listenRec(onResult, onEnd, opts);
     return listenNative(onResult, onEnd, opts);
   };
-  const listenNative = (onResult, onEnd, { onInterim, maxMs = 6000, quiet: hush = false } = {}) => {
+  const listenNative = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
     let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, cancelled = false;
     const t0 = Date.now(), log = A.srLog = [`tts:${tts ? (tts.speaking ? "speaking" : tts.pending ? "pending" : "idle") : "-"}`];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
@@ -509,7 +490,7 @@
     const end = () => {
       if (ended) return; ended = true; A.recording = false; clearTimeout(timer);
       if (!done && last) finish([last]); // Safari บางครั้งไม่ส่งผลสุดท้าย ใช้คำล่าสุดที่ได้ยินแทน
-      if (!done && !cancelled && !hush) {
+      if (!done && !cancelled) {
         if (errCode && errCode !== "aborted") A.toast(A.SR_TIPS[errCode] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
         else if (!errCode) A.toast(A.SR_TIPS["no-speech"]);
       }

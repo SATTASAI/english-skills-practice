@@ -6,7 +6,7 @@
   const SKILL_ACTS = [
     { g: "listen", m: "word", icon: "🎧", name: "ฟังคำศัพท์", desc: "ฟังแล้วแตะภาพ", cls: "listen" },
     { g: "listen", m: "sentence", icon: "👂", name: "ฟังประโยค", desc: "ฟังแล้วเลือกประโยค", cls: "listen", sent: true },
-    { g: "speak", m: "word", icon: "🗣️", name: "พูดคำศัพท์", desc: "พูดให้หลอดพลังเต็ม", cls: "speak" },
+    { g: "speak", m: "word", icon: "🗣️", name: "พูดคำศัพท์", desc: "พูดตามแล้วรับดาว", cls: "speak" },
     { g: "speak", m: "sentence", icon: "💬", name: "พูดประโยค", desc: "อ่านประโยคออกเสียง", cls: "speak", sent: true },
     { g: "read", icon: "📖", name: "อ่านเรื่อง", desc: "อ่านแล้วตอบคำถาม", cls: "read" },
     { g: "spell", icon: "✍️", name: "สะกดคำ", desc: "เรียง/พิมพ์ตัวอักษร", cls: "write" },
@@ -360,8 +360,7 @@
 
   // ---------- ด่าน: อินโทร ----------
   const limitOf = s => {
-    // ด่านพูดคำศัพท์ (หลอดพลัง 5 คำ คำละ ~6 ครั้ง) ให้เวลาเท่ากับ ~14 ข้อ
-    const n = s.sk.g === "read" ? s.passage.questions.length : s.sk.g === "listen" && s.sk.m === "word" ? 8 : s.sk.g === "spell" ? 8 : s.sk.g === "speak" && s.sk.m === "word" ? 14 : 6;
+    const n = s.sk.g === "read" ? s.passage.questions.length : s.sk.g === "listen" && s.sk.m === "word" ? 8 : s.sk.g === "spell" ? 8 : 6;
     const mult = { easy: 1.35, medium: 1.1, hard: 0.9 }[s.diff] * Math.max(0.65, 1 - legend(s.i) * 0.01); // หลังด่าน 30 เวลาลดลงเรื่อย ๆ
     return Math.round((n * s.sk.per + (s.sk.g === "read" ? 60 : 0)) * mult / 5) * 5;
   };
@@ -437,7 +436,7 @@
     const ctx = makeCtx({ diff: s.diff, topic: s.topic.id, passage: s.passage });
     S.used = ctx.used = new Set(); // คำที่ใช้ไปแล้วในด่าน
     A.preload([...ctx.words, ...ctx.sentences]);
-    ctx.answer = (ok, o) => onAnswer(ok, o);
+    ctx.answer = ok => onAnswer(ok);
     ctx.gate = (next, idx, n) => gate(next, idx, n);
     ctx.done = (score, total) => {
       if (!S || S.over) return;
@@ -495,7 +494,7 @@
     overlay(`<div class="ev-icon">${E.icon}</div><h2>${E.title}</h2><p>${E.text}</p>`, E.cls, "ลุยเลย!", next, 2600);
   }
 
-  function onAnswer(ok, o = {}) {
+  function onAnswer(ok) {
     if (!S || S.over) return;
     if (ok) S.correct++; else S.wrong++;
     if (S.storm) {
@@ -516,7 +515,7 @@
       if (ok && ++S.fire.got >= 3) { S.fire = null; S.xpMult = 2; S.left += 10; A.toast("🔥 ไฟลุกโชน! XP ×2 · เวลา +10 วิ"); A.sfx("win"); }
       else if (!ok) { S.fire = null; A.toast("🔥 ไฟมอดแล้ว"); }
     }
-    if (!ok && !o.noHeart) loseHeart(); // ด่านพูดคำศัพท์: พูดผิดลดหลอดพลังแทนหัวใจ
+    if (!ok) loseHeart();
     refreshBar();
   }
   function loseHeart(msg) {
