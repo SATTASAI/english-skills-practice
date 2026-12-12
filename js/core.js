@@ -9,7 +9,7 @@
     const [en, th, img] = x.split("|").map(t => t.trim());
     return { en, th, pic: img || `${lv}-${slug(en)}`, ...extra }; // pic = ชื่อไฟล์ภาพใน img/
   });
-  A.IMG_V = 6;
+  A.IMG_V = 7;
   const imgSrc = x => `img/${x.pic || x.img}.webp?v=${A.IMG_V}`;
   A.img = (x, cls = "") => `<img class="im ${cls}" src="${imgSrc(x)}" alt="${A.esc(x.en || x.title || "")}" draggable="false" decoding="async">`;
   const loaded = new Set();
