@@ -53,14 +53,14 @@
   };
 
   // ---------- พูด ----------
-  // พูดคำศัพท์ = มินิเกมหลอดพลัง: พูดถูก/ใกล้เคียงหลอดขึ้น พูดผิดหลอดลด เต็มแล้วระเบิด = ผ่าน (ไม่แสดงตัวเลขแต้ม)
+  // พูดคำศัพท์ = มินิเกมหลอดพลัง: พูดคำเดิมซ้ำ ถูก/ใกล้เคียงหลอดขึ้น ผิดหลอดลด เต็มแล้วระเบิด → คำใหม่ ครบ 5 คำ = ผ่าน (ไม่แสดงตัวเลขแต้ม)
   const speakBar = ctx => {
-    const MAX = 500, GAIN = { good: 25, near: 15, bad: -15 }, STEPS = Math.ceil(MAX / GAIN.good);
+    const MAX = 150, WORDS = 5, GAIN = { good: 25, near: 15, bad: -15 };
     const th = { easy: [35, 55], medium: [45, 65], hard: [55, 75] }[ctx.diff];
     const grade = pct => pct >= th[1] ? "good" : pct >= th[0] ? "near" : "bad";
     const [gate, ans] = hooks(ctx);
     const pool = ctx.words.length ? ctx.words : ctx.allWords;
-    let bag = [], last = null, pts = 0, adv = 0, good = 0, attempts = 0, over = false;
+    let bag = [], last = null, adv = 0, good = 0, attempts = 0, over = false;
     const draw = () => {
       if (!bag.length) bag = shuffle(pool.slice());
       let w = bag.pop();
@@ -72,12 +72,12 @@
     const next = () => {
       if (over) return;
       const item = draw();
-      let rec = null, tries = 0, wrongHere = 0, busy = false;
+      let rec = null, tries = 0, pts = 0, busy = false;
       A.render(A.shell(`
         ${!A.canListen ? `<div class="warn">เบราว์เซอร์นี้จับเสียงพูดไม่ได้ — ประเมินตนเองด้วยปุ่มด้านล่าง</div>` : ""}
         <div class="card center pop-in">
           <div class="pbar" id="pbar"><div class="pbar-fill" id="pfill" style="width:${pts / MAX * 100}%"></div><span class="pbar-ico">💥</span></div>
-          <p class="muted">${ctx.diff === "hard" ? "อ่านออกเสียงเอง (กดฟังได้ถ้าไม่แน่ใจ)" : "ฟังตัวอย่าง แล้วพูดตาม"} · พูดให้หลอดพลังเต็มจนระเบิด!</p>
+          <p class="muted">${ctx.diff === "hard" ? "อ่านออกเสียงเอง (กดฟังได้ถ้าไม่แน่ใจ)" : "ฟังตัวอย่าง แล้วพูดตาม"} · พูดคำนี้ซ้ำ ๆ ให้หลอดพลังเต็มจนระเบิด!</p>
           <div class="big-pic bob">${A.img(item)}</div>
           <div class="prompt">${esc(item.en)}</div>
           ${ctx.diff !== "hard" ? `<div class="th">${esc(item.th)}</div>` : ""}
@@ -92,8 +92,7 @@
           <div class="feedback" id="fb"></div>
           <div class="muted small" id="dbg" style="font-size:11px;opacity:.6;word-break:break-all"></div>
         </div>
-        <div class="actions"><button class="btn alt" id="skipBtn">ข้ามคำนี้ ⏭</button></div>`));
-      const hp = A.$app.querySelector(".hud .progress"); if (hp) hp.style.display = "none";
+        <div class="actions"><button class="btn alt" id="skipBtn">ข้ามคำนี้ ⏭</button></div>`, { i: adv, n: WORDS, info: `คำที่ ${adv + 1}/${WORDS}` }));
       const mic = A.byId("mic");
       if (A.canRec) {
         const show = a => {
@@ -111,7 +110,6 @@
       const sl = A.byId("slow"); if (sl) sl.onclick = () => say(true);
       if (ctx.diff !== "hard") { lockMic(true); A.later(() => say(false), 60); }
       A.onLeave = () => { if (rec) rec.abort(); };
-      const moveOn = ms => { busy = true; A.later(() => { if (over) return; adv++; gate(next, adv, STEPS); }, ms); };
       const apply = g => {
         if (busy || over) return;
         attempts++;
@@ -126,12 +124,11 @@
         ans(ok, { noHeart: true });
         if (pts >= MAX) {
           busy = true; bar.classList.add("boom"); A.sfx("win"); A.confetti && A.confetti();
-          fb(true, "💥 หลอดพลังระเบิด! ผ่านด่านแล้ว");
-          return A.later(finish, 1400);
+          adv++;
+          fb(true, adv >= WORDS ? "💥 หลอดพลังระเบิด! ผ่านด่านแล้ว" : "💥 หลอดพลังระเบิด! ไปคำใหม่กัน");
+          return A.later(() => { if (over) return; adv >= WORDS ? finish() : gate(next, adv, WORDS); }, 1400);
         }
-        if (ok) return moveOn(900);
-        if (++wrongHere >= 3) { fb(false, "ไม่เป็นไร ไปคำใหม่กันนะ"); return moveOn(1400); }
-        if (ctx.diff !== "hard") A.later(() => { if (!busy && !over && mic && mic.isConnected) say(false); }, 1100);
+        if (!ok && ctx.diff !== "hard") A.later(() => { if (!busy && !over && mic && mic.isConnected) say(false); }, 1100);
       };
       if (mic) mic.onclick = () => {
         if (busy) return;
@@ -158,7 +155,7 @@
       A.byId("skipBtn").onclick = () => {
         if (busy || over) return;
         if (rec) { try { rec.abort(); } catch {} rec = null; }
-        moveOn(0);
+        busy = true; next(); // ข้ามคำ: ได้คำใหม่แทน ไม่นับเป็นคำที่ผ่าน
       };
     };
     next();

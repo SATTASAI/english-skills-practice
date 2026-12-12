@@ -360,7 +360,7 @@
 
   // ---------- ด่าน: อินโทร ----------
   const limitOf = s => {
-    // ด่านพูดคำศัพท์ (หลอดพลัง) ต้องพูดถูกอย่างน้อย 20 ครั้ง ให้เวลาเท่ากับ ~14 ข้อ
+    // ด่านพูดคำศัพท์ (หลอดพลัง 5 คำ คำละ ~6 ครั้ง) ให้เวลาเท่ากับ ~14 ข้อ
     const n = s.sk.g === "read" ? s.passage.questions.length : s.sk.g === "listen" && s.sk.m === "word" ? 8 : s.sk.g === "spell" ? 8 : s.sk.g === "speak" && s.sk.m === "word" ? 14 : 6;
     const mult = { easy: 1.35, medium: 1.1, hard: 0.9 }[s.diff] * Math.max(0.65, 1 - legend(s.i) * 0.01); // หลังด่าน 30 เวลาลดลงเรื่อย ๆ
     return Math.round((n * s.sk.per + (s.sk.g === "read" ? 60 : 0)) * mult / 5) * 5;
