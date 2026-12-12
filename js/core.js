@@ -215,7 +215,7 @@
     return "data:audio/wav;base64," + btoa(bin);
   }
   const SFX = {};
-  const sfxSrc = { ok: [660, 880], bad: [300, 220], pop: [900], win: [523, 659, 784, 1046], flip: [500] };
+  const sfxSrc = { ok: [660, 880], bad: [300, 220], pop: [900], win: [523, 659, 784, 1046], flip: [500], warp: [220, 277, 330, 415, 523, 659, 831, 1046, 1319] };
   const silent = wav([0], 0.05);
   const playing = new Set(); // เสียงเอฟเฟกต์ที่กำลังเล่น (หยุดได้ก่อนเปิดไมค์)
   A.sfx = type => {

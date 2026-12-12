@@ -549,3 +549,50 @@ body.fall-lock .mascot-wrap { display: none; }
 .ld-tip { min-height: 2.6em; margin: 12px 0 16px; font-size: .9rem; opacity: .85; }
 .ld-go { font-size: 1.2rem; padding: 14px 30px; animation: pulse 1.4s infinite; }
 .btn.mic.wait, .btn.mic:disabled { opacity: .55; filter: grayscale(.4); animation: none; cursor: default; }
+
+/* ---------- ถ้วยรางวัลจบโลก + วาร์ป ---------- */
+.trophy-img, .trophy-big, .trophy-sm, .ntrophy-img { display: inline-block; object-fit: contain; }
+.trophy-emoji { line-height: 1; text-align: center; }
+.trophy-wrap { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 42%, rgba(60,30,110,.82), rgba(8,6,25,.94)); animation: fadeIn .4s; overflow: hidden; }
+.trophy-rays { position: absolute; left: 50%; top: 40%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax; background: repeating-conic-gradient(rgba(255,220,110,.22) 0 7deg, transparent 7deg 18deg); animation: spin 14s linear infinite; pointer-events: none; }
+.trophy-card { position: relative; width: min(92vw, 420px); text-align: center; color: #fff; padding: 10px 14px 18px; }
+.trophy-sub { font-size: .95rem; letter-spacing: .5px; opacity: .9; animation: pop .5s .1s both; }
+.trophy-title { margin: 4px 0 6px; font-size: 1.7rem; color: #ffe27a; text-shadow: 0 0 18px #ffb703, 0 3px 0 #a05a00; animation: pop .5s .25s both; }
+.trophy-hold { position: relative; height: 210px; display: flex; align-items: center; justify-content: center; animation: trophyIn 1.1s .35s cubic-bezier(.2,1.6,.4,1) both; }
+.trophy-hold::before { content: ""; position: absolute; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(#fff6c9 0, #ffd34d 35%, rgba(255,180,0,0) 70%); filter: blur(4px); animation: pulse 1.6s infinite; }
+.trophy-big { position: relative; width: 190px; height: 190px; font-size: 150px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); animation: bob 2.2s 1.5s ease-in-out infinite; }
+.trophy-name { font-weight: 700; font-size: 1.1rem; margin-top: 4px; animation: pop .5s .9s both; }
+.trophy-mini { display: flex; gap: 12px; justify-content: center; align-items: center; margin: 8px 0; animation: pop .5s 1.05s both; }
+.trophy-card .levelup, .trophy-card .new-badge { color: var(--ink); }
+.trophy-go { margin-top: 12px; font-size: 1.15rem; background: linear-gradient(90deg, #7b5cff, #c86bff, #ff7ad9); box-shadow: 0 4px 0 #5a3bb8, 0 0 22px rgba(200,107,255,.7); animation: pop .5s 1.3s both, pulse 1.4s 1.8s infinite; }
+@keyframes trophyIn { 0% { transform: translateY(-60vh) scale(.3) rotate(-30deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.warp-wrap { position: fixed; inset: 0; z-index: 70; overflow: hidden; background: radial-gradient(circle, #2b1263 0%, #0b0526 55%, #000 100%); animation: fadeIn .35s; }
+.warp-wrap.out { animation: warpOut .7s forwards; }
+.warp-stars i { position: absolute; left: 50%; top: 50%; width: 3px; height: var(--l); margin-left: -1.5px; transform-origin: 50% 0; transform: rotate(var(--a)) translateY(0) scaleY(.05); background: linear-gradient(#fff, rgba(160,200,255,0)); border-radius: 3px; opacity: 0; animation: warpStar .9s var(--d) ease-in infinite; }
+.warp-portal { position: absolute; left: 50%; top: 50%; width: 70vmin; height: 70vmin; margin: -35vmin 0 0 -35vmin; border-radius: 50%; animation: portalGrow 2.7s cubic-bezier(.6,0,.9,.4) forwards; }
+.warp-portal::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#7b5cff, #3ad1ff, #8affc1, #ffe066, #ff7ad9, #7b5cff); mask: radial-gradient(circle, transparent 28%, #000 30%, #000 62%, transparent 70%); -webkit-mask: radial-gradient(circle, transparent 28%, #000 30%, #000 62%, transparent 70%); animation: spin .8s linear infinite; filter: blur(2px); }
+.warp-portal img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: spin 1.2s linear infinite; }
+.warp-core { position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(#fff, #c9b8ff 40%, rgba(123,92,255,0) 72%); animation: pulse .5s infinite; }
+.warp-text { position: absolute; left: 0; right: 0; bottom: 14vh; text-align: center; color: #fff; font-size: 1.05rem; text-shadow: 0 0 12px #7b5cff; animation: pop .4s .3s both; }
+.warp-text b { font-size: 1.6rem; color: #ffe27a; }
+.warp-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: warpFlash 2.7s forwards; pointer-events: none; }
+body.warping #app { animation: shake .3s 4 .9s; }
+@keyframes warpStar { 0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scaleY(.05); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(60vmax) scaleY(1); } }
+@keyframes portalGrow { 0% { transform: scale(.05) rotate(0); } 70% { transform: scale(1) rotate(200deg); } 100% { transform: scale(4.5) rotate(360deg); } }
+@keyframes warpFlash { 0%, 78% { opacity: 0; } 90% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes warpOut { to { opacity: 0; } }
+
+.advmap .node .ntrophy { position: absolute; left: 100%; top: -14px; margin-left: 4px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 30px; filter: grayscale(1) brightness(.75); opacity: .55; pointer-events: none; }
+.advmap .node .ntrophy.got { filter: drop-shadow(0 0 8px #ffd34d); opacity: 1; animation: bob 2.4s ease-in-out infinite; }
+.advmap .node .ntrophy-img { width: 40px; height: 40px; font-size: 30px; }
+.advmap .node.warp-arrive { animation: warpArrive 1.2s ease-out; }
+@keyframes warpArrive { 0% { transform: scale(2.2); filter: brightness(3) drop-shadow(0 0 30px #c86bff); } 100% { transform: none; filter: none; } }
+
+.trophy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.trophy-cell { text-align: center; padding: 8px 4px; border-radius: 14px; background: #f3f0fa; filter: grayscale(1); opacity: .6; }
+.trophy-cell.got { background: linear-gradient(#fff8d8, #ffe8a3); filter: none; opacity: 1; box-shadow: 0 0 0 2px #f1d58b; }
+.trophy-cell b { display: block; font-size: .8rem; margin-top: 4px; }
+.trophy-cell small { font-size: .7rem; color: var(--muted, #777); }
+.trophy-sm { width: 56px; height: 56px; font-size: 44px; }
