@@ -334,6 +334,22 @@
     const hit = T.reduce((a, w) => a + Math.max(...Hd.map(x => wordSim(w, x) >= 0.75 ? 1 : 0)), 0) / T.length;
     return Math.max(whole, hit);
   };
+  // พูดรัว ๆ: นับว่าในเสียงหนึ่งช่วงพูดคำเป้าหมายกี่ครั้ง คืนค่าความคล้าย (0–1) ของแต่ละครั้ง
+  A.hits = (target, heard, min = 0.3) => {
+    const T = canon(target), Hd = canon(heard), out = [];
+    if (!T.length || !Hd.length) return out;
+    const t = T.join("");
+    for (let i = 0; i < Hd.length;) {
+      let best = 0, len = 1;
+      for (const n of [T.length, T.length + 1, T.length - 1]) {
+        if (n < 1 || i + n > Hd.length) continue;
+        const v = wordSim(t, Hd.slice(i, i + n).join(""));
+        if (v > best) { best = v; len = n; }
+      }
+      if (best >= min) { out.push(best); i += len; } else i++;
+    }
+    return out;
+  };
   A.SR_TIPS = {
     "not-allowed": "อนุญาตไมโครโฟนก่อนนะ (iPhone: ตั้งค่า > Safari > ไมโครโฟน > อนุญาต)",
     "service-not-allowed": "เปิดการป้อนตามคำบอกก่อนนะ (ตั้งค่า > ทั่วไป > แป้นพิมพ์ > เปิดใช้การป้อนตามคำบอก)",
@@ -399,7 +415,7 @@
     return String((out && out.text) || "").replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   };
 
-  const listenRec = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
+  const listenRec = (onResult, onEnd, { onInterim, maxMs = 6000, quiet: hush = false } = {}) => {
     let cancelled = false, ended = false, stopped = false, stream = null, src = null, node = null, timer = 0;
     const chunks = [], t0 = Date.now(), log = A.srLog = ["rec"];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
@@ -411,7 +427,7 @@
     };
     const end = (done, err) => {
       if (ended) return; ended = true; clearTimeout(timer); A.recording = false; cleanup(); L("end" + (err ? ":" + err : ""));
-      if (!done && !cancelled) A.toast(A.SR_TIPS[err] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
+      if (!done && !cancelled && !hush) A.toast(A.SR_TIPS[err] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
       onEnd(done, cancelled ? "aborted" : err);
     };
     let speech = false, quiet = 0, floor = 0, floorN = 0, rate = 48000;
@@ -482,7 +498,7 @@
     if (A.canRec) return listenRec(onResult, onEnd, opts);
     return listenNative(onResult, onEnd, opts);
   };
-  const listenNative = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
+  const listenNative = (onResult, onEnd, { onInterim, maxMs = 6000, quiet: hush = false } = {}) => {
     let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, cancelled = false;
     const t0 = Date.now(), log = A.srLog = [`tts:${tts ? (tts.speaking ? "speaking" : tts.pending ? "pending" : "idle") : "-"}`];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
@@ -490,7 +506,7 @@
     const end = () => {
       if (ended) return; ended = true; A.recording = false; clearTimeout(timer);
       if (!done && last) finish([last]); // Safari บางครั้งไม่ส่งผลสุดท้าย ใช้คำล่าสุดที่ได้ยินแทน
-      if (!done && !cancelled) {
+      if (!done && !cancelled && !hush) {
         if (errCode && errCode !== "aborted") A.toast(A.SR_TIPS[errCode] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
         else if (!errCode) A.toast(A.SR_TIPS["no-speech"]);
       }
