@@ -531,23 +531,85 @@ body.fall-lock .mascot-wrap { display: none; }
 
 .qmult { color: #e8663d; font-size: .9em; }
 
-/* ---------- หน้าโหลดทรัพยากร ---------- */
-.loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
-  background: radial-gradient(circle at 50% 30%, #24506a, #142a38 70%); transition: opacity .35s; }
+/* ---------- หน้าโหลดเกม: สมุดคำศัพท์ ---------- */
+.loader {
+  position: fixed; inset: 0; z-index: 100; display: flex; overflow: auto;
+  padding: max(24px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(34px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  background: repeating-conic-gradient(from 14deg at 50% 44%, transparent 0deg 15deg, #8af4db25 15deg 25deg),
+    radial-gradient(ellipse at 50% 36%, #47baad, #147787 55%, #0b4158 88%);
+  transition: opacity .35s;
+}
 .loader.out { opacity: 0; pointer-events: none; }
-.ld-card { width: min(360px, 100%); text-align: center; color: #fff; }
-.ld-card h2 { margin: 4px 0 14px; font-size: 1.5rem; color: #ffd66b; letter-spacing: .5px; }
-.ld-mascot { font-size: 4.2rem; display: inline-block; }
-.ld-word { min-height: 156px; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 18px; padding: 10px; margin-bottom: 16px; }
-.ld-word .ld-img { width: 92px; height: 92px; object-fit: contain; }
-.ld-word b { font-size: 1.3rem; }
-.ld-word span { opacity: .8; font-size: .95rem; }
-.ld-bar { height: 14px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; }
-.ld-bar > div { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffd66b, #ff9f43); transition: width .2s; }
-.ld-pct { margin-top: 8px; font-size: .95rem; opacity: .9; }
-.ld-tip { min-height: 2.6em; margin: 12px 0 16px; font-size: .9rem; opacity: .85; }
-.ld-go { font-size: 1.2rem; padding: 14px 30px; animation: pulse 1.4s infinite; }
+.ld-card {
+  position: relative; margin: auto; width: min(392px, 100%); padding: clamp(16px, 4vw, 26px);
+  display: flex; flex-direction: column; gap: 12px; color: #183b49;
+  background: radial-gradient(ellipse at 48% 33%, #fff7d1, #ffe0a0 68%, #ffcf71);
+  border: 3px solid #f5c55a; border-radius: 18px 24px 24px 12px;
+  box-shadow: 0 5px #bb7428, 0 9px #80452d, 0 15px #083b4e, 0 16px 24px #052a3b;
+}
+.ld-card::before {
+  content: ""; position: absolute; inset: 0 auto 0 6px; border-left: 2px dotted #a5744b85;
+}
+.ld-card::after {
+  content: ""; position: absolute; right: 8%; top: -3px; width: 24px; height: 44px;
+  background: #e7475d; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+.ld-heading { display: flex; align-items: center; gap: 10px; padding-right: 28px; }
+.ld-heading h2 {
+  margin: 0; color: #135267; font-size: clamp(1.12rem, 5vw, 1.55rem); font-weight: 700;
+  line-height: 1.08; letter-spacing: .035em; text-transform: uppercase; text-shadow: 0 2px #fff9c3;
+}
+.ld-mascot { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; }
+.ld-page {
+  position: relative; margin: 16px 0 0; border: 2px solid #e7a73c; border-radius: 16px;
+  background: radial-gradient(circle at 50% 18%, #fffceb, #fff0c1 75%); box-shadow: 0 5px #dba14b;
+  transform: rotate(-2deg);
+}
+.ld-page figcaption {
+  position: absolute; left: 50%; top: 0; transform: translate(-50%, -61%); white-space: nowrap;
+  padding: 3px 9px; border-radius: 6px; font-size: .76rem; font-weight: 600;
+  color: #fff8e3; background: #a93449; box-shadow: 0 2px #752b39;
+}
+.ld-word {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; justify-content: center;
+  min-height: 166px; padding: 16px 10px 10px; text-align: center; overflow-wrap: anywhere;
+}
+.ld-word .ld-img { width: 96px; height: clamp(64px, 13vh, 106px); object-fit: contain; }
+.loader:not(.ready) .ld-img { animation: ld-hop .95s ease-in-out infinite; }
+.ld-word b { font-size: clamp(1.35rem, 6vw, 2rem); line-height: 1.08; color: #153953; }
+.ld-word span { font-weight: 600; font-size: .92rem; color: #42563c; }
+.ld-tip { min-height: 2.5em; margin: 4px 0 0; color: #584024; font-size: .8rem; line-height: 1.3; text-align: center; }
+.ld-status {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  font-size: .8rem; line-height: 1.25; font-weight: 600; margin-bottom: 5px;
+}
+#ldPct { font-variant-numeric: tabular-nums; }
+.ld-bar { height: 12px; border: 1px solid #ad6e2b; border-radius: 99px; background: #e9b875; overflow: hidden; }
+.ld-bar > div {
+  height: 100%; width: 0; border-radius: inherit; transition: width .2s linear;
+  background: repeating-linear-gradient(115deg, #ffffff55 0 5px, transparent 6px 13px),
+    linear-gradient(90deg, #37c5a6, #1495aa);
+}
+.loader:not(.ready) .ld-bar > div { animation: ld-charge .55s linear infinite; }
+.ld-go {
+  display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 49px;
+  width: 100%; padding: 10px 8px; font: inherit; font-weight: 700; font-size: 1rem;
+  background: linear-gradient(#2ad4b0, #1297a6); color: #102d44; border: 2px solid #8ef2d1;
+  border-radius: 13px; box-shadow: 0 5px #087576, 0 7px #a16b34; cursor: pointer;
+  transition: transform .18s cubic-bezier(.2, 1.9, .5, 1);
+}
+.ld-go::before { content: ""; border-left: 9px solid currentColor; border-block: 5px solid transparent; }
+.ld-go:disabled { opacity: .6; cursor: default; }
+.ld-go:not(:disabled):hover { transform: translateY(-2px); }
+.ld-go:not(:disabled):active { transform: translateY(3px); }
+.ld-go:focus-visible { outline: 3px solid #135267; outline-offset: 3px; }
+@keyframes ld-hop { 50% { transform: translateY(-6px) scale(1.04, .97); } }
+@keyframes ld-charge { to { background-position: 15px 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .loader, .ld-go, .ld-bar > div { transition: none; }
+  .loader:not(.ready) .ld-img, .loader:not(.ready) .ld-bar > div { animation: none; }
+}
 .btn.mic.wait, .btn.mic:disabled { opacity: .55; filter: grayscale(.4); animation: none; cursor: default; }
 
 /* ---------- ถ้วยรางวัลจบโลก + วาร์ป ---------- */
