@@ -138,23 +138,39 @@
     { g: "falling", icon: "🌧️", name: "คำหล่นจากฟ้า" }, { g: "quiz", icon: "⚡", name: "ตอบไวจับเวลา" },
     { g: "wordsearch", icon: "🔍", name: "หาคำศัพท์" }
   ];
-  const bandOf = i => i < 10 ? "easy" : i < 20 ? "medium" : "hard";
-  const legend = i => Math.max(0, i - 29); // ระดับความโหดหลังด่าน 30
+  // ความยากทุก EP (โลกละ 30 ด่าน): ด่านทั่วไปสุ่มง่าย/กลาง (คงที่ต่อด่าน) · ด่าน 10 ยาก · 20 ยากมาก · 30 ยากที่สุด
+  // ยากมาก/ยากที่สุด ใช้เนื้อหาระดับยาก แล้วเพิ่มแรงกดดัน (เวลาน้อยลง อีเวนต์มากขึ้น หัวใจน้อยลง)
+  const TIERS = {
+    easy: { ...A.DIFFS.easy, time: 1, events: 1, hearts: 3 },
+    medium: { ...A.DIFFS.medium, time: 1, events: 1, hearts: 3 },
+    hard: { ...A.DIFFS.hard, time: 1, events: 2, hearts: 3 },
+    veryhard: { name: "ยากมาก", icon: "💥", time: 0.85, events: 2, hearts: 3 },
+    hardest: { name: "ยากที่สุด", icon: "☄️", time: 0.7, events: 3, hearts: 2 }
+  };
+  const tierOf = i => {
+    const j = i % 30;
+    if (j === 9) return "hard";
+    if (j === 19) return "veryhard";
+    if (j === 29) return "hardest";
+    const r = Math.sin(i * 12.9898 + 78.233) * 43758.5453; // สุ่มแบบคงที่ตามหมายเลขด่าน
+    return r - Math.floor(r) < 0.5 ? "easy" : "medium";
+  };
+  const diffOf = i => { const t = tierOf(i); return t === "easy" || t === "medium" ? t : "hard"; };
   const sKey = i => `${A.me().level}:m:${i}`;
   const starsAt = i => A.me().stages[sKey(i)] || 0;
   const isOpen = i => i === 0 || starsAt(i - 1) >= 1;
   function stageInfo(i) {
-    const L = A.L(), diff = bandOf(i), sk = SKILL_CYCLE[i % SKILL_CYCLE.length];
+    const L = A.L(), tier = tierOf(i), diff = diffOf(i), sk = SKILL_CYCLE[i % SKILL_CYCLE.length];
     const topic = L.topics[Math.floor(i / 3) % L.topics.length];
     let passage = null;
     if (sk.g === "read") {
-      const n = A.DIFFS[diff].n, reads = [...Array(i + 1).keys()].filter(k => bandOf(k) === diff && SKILL_CYCLE[k % 6].g === "read");
+      const n = A.DIFFS[diff].n, reads = [...Array(i + 1).keys()].filter(k => diffOf(k) === diff && SKILL_CYCLE[k % 6].g === "read");
       const pool = L.passages.filter(p => p.d === n);
       passage = pool[(reads.length - 1) % pool.length] || L.passages[0];
     }
     // มินิเกมประจำด่าน: สุ่มแบบคงที่ตามหมายเลขด่าน
     const mini = MINI[(i * 7 + 3) % MINI.length];
-    return { i, diff, sk, topic, passage, mini, boss: (i + 1) % 10 === 0 };
+    return { i, diff, tier, T: TIERS[tier], sk, topic, passage, mini, boss: (i + 1) % 10 === 0 };
   }
 
   // A world uses one original raster scene for thirty consecutive stages.
@@ -249,12 +265,7 @@
     const path = local.map((q, j) => j ? `C${local[j - 1].x} ${local[j - 1].y - gap / 2} ${q.x} ${q.y + gap / 2} ${q.x} ${q.y}` : `M${q.x} ${q.y}`).join(" ");
     let done = 0; for (let i = 0; i < first + WORLD_SIZE; i++) if (starsAt(i) >= 1) done++;
     const portalOpen = starsAt(base + WORLD_SIZE - 1) >= 1;
-    const labels = [0, 10, 20].map(j => {
-      const k = base + j;
-      const text = W === 0 ? `${A.DIFFS[bandOf(k)].icon} ${j === 0 ? worldOf(0).name + " · ช่วงง่าย" : ["ช่วงง่าย", "ช่วงกลาง", "ช่วงยาก"][j / 10]}`
-        : `👑 ${j === 0 ? worldOf(k).name : "ช่วงตำนาน " + (k / 10 - 2)}`;
-      return `<div class="band-label" style="top:${pts[k].y + 34}px">${text}</div>`;
-    }).join("");
+    const labels = `<div class="band-label" style="top:${pts[base].y + 34}px">👑 ${esc(worldName(W))}</div>`;
     A.render(`
       <div class="adv-top pop-in">
         <span class="av big">${p.avatar}</span>
@@ -288,7 +299,7 @@
         </button>
         ${ids.map(i => {
           const q = pts[i], s = stageInfo(i), open = isOpen(i), st = starsAt(i);
-          return `<button class="node ${open ? "" : "locked"} ${st ? "done" : ""} ${cel && cel.i === i ? "just-done" : ""} ${cel && cel.i + 1 === i && cel.unlocked ? "just-open" : ""} ${i === curIdx ? "current" : ""} ${s.boss ? "boss" : ""} d-${s.diff}" data-i="${i}" style="left:${q.x}%;top:${q.y}px">
+          return `<button class="node ${open ? "" : "locked"} ${st ? "done" : ""} ${cel && cel.i === i ? "just-done" : ""} ${cel && cel.i + 1 === i && cel.unlocked ? "just-open" : ""} ${i === curIdx ? "current" : ""} ${s.boss ? "boss" : ""} d-${s.diff} t-${s.tier}" data-i="${i}" style="left:${q.x}%;top:${q.y}px">
             <span class="nnum">${i + 1}</span>
             ${open ? `<span class="nico">${s.sk.icon}</span>` : `<span class="nlock"></span>`}
             ${(i + 1) % WORLD_SIZE === 0 ? `<span class="ntrophy ${hasTrophy((i + 1) / WORLD_SIZE - 1) ? "got" : ""}">${trophyImg((i + 1) / WORLD_SIZE - 1, "ntrophy-img")}</span>` : ""}
@@ -442,7 +453,7 @@
   // ---------- ด่าน: อินโทร ----------
   const limitOf = s => {
     const n = s.sk.g === "read" ? s.passage.questions.length : s.sk.g === "listen" && s.sk.m === "word" ? 8 : s.sk.g === "spell" ? 8 : 6;
-    const mult = { easy: 1.35, medium: 1.1, hard: 0.9 }[s.diff] * Math.max(0.65, 1 - legend(s.i) * 0.01); // หลังด่าน 30 เวลาลดลงเรื่อย ๆ
+    const mult = { easy: 1.35, medium: 1.1, hard: 0.9 }[s.diff] * s.T.time; // ยากมาก/ยากที่สุด เวลาน้อยลง
     return Math.round((n * s.sk.per + (s.sk.g === "read" ? 60 : 0)) * mult / 5) * 5;
   };
   function stageIntro(i) {
@@ -451,12 +462,12 @@
     const cover = s.sk.g === "read" ? A.img(s.passage) : A.img(s.topic.cover);
     A.render(`
       <div class="card center pop-in stage-intro">
-        <div class="muted">${A.DIFFS[s.diff].icon} ด่าน ${i + 1} · ${A.DIFFS[s.diff].name}${s.boss ? " · 👑 ด่านใหญ่" : ""}</div>
+        <div class="muted">${s.T.icon} ด่าน ${i + 1} · ${s.T.name}${s.boss ? " · 👑 ด่านใหญ่" : ""}</div>
         <div class="big-pic bob">${cover}</div>
         <h2>${s.sk.icon} ${s.sk.name}</h2>
         <p class="muted">ทักษะ${s.sk.skill} · ${s.sk.g === "read" ? "เรื่อง " + esc(s.passage.title) : ["sentence"].includes(s.sk.m) || s.sk.g === "order" ? "ประโยค" : "หมวด" + s.topic.name}</p>
         <div class="rules">
-          <div><span class="hearts">❤️❤️❤️</span><small>ตอบผิดเสียหัวใจ หมดแล้วต้องเริ่มใหม่</small></div>
+          <div><span class="hearts">${"❤️".repeat(s.T.hearts)}</span><small>ตอบผิดเสียหัวใจ หมดแล้วต้องเริ่มใหม่</small></div>
           <div><b>⏱️ ${limitOf(s)} วิ</b><small>ทำให้ทันเวลา เหลือเวลามากได้ดาวเพิ่ม</small></div>
           <div><b>${s.mini.icon} ${s.mini.name}</b><small>มินิเกมโบนัสโผล่กลางด่าน</small></div>
           <div><b>⚠️ อีเวนต์ลับ</b><small>พายุ · กล่องสมบัติ · ไฟลุก อาจเกิดขึ้นได้ทุกเมื่อ!</small></div>
@@ -503,7 +514,7 @@
   function startStage(i) {
     endStage();
     const s = stageInfo(i), limit = limitOf(s);
-    S = { i, s, hearts: 3, maxHearts: 3, limit, left: limit, paused: false, over: false, plan: null, miniDone: false,
+    S = { i, s, hearts: s.T.hearts, maxHearts: s.T.hearts, startHearts: s.T.hearts, limit, left: limit, paused: false, over: false, plan: null, miniDone: false,
       storm: null, chest: false, fire: null, xpMult: 1, correct: 0, wrong: 0, evLog: [] };
     A.stageBar = barHTML;
     S.tick = setInterval(() => {
@@ -538,7 +549,7 @@
       S.plan[mid] = "mini";
       const kinds = A.shuffle(["storm", "chest", "fire"]);
       const slots = A.shuffle([...Array(n - 1).keys()].map(k => k + 1).filter(k => k !== mid));
-      const count = legend(S.s.i) >= 20 ? 3 : S.s.diff === "hard" || S.s.boss ? 2 : 1;
+      const count = S.s.T.events;
       slots.slice(0, count).forEach((k, j) => S.plan[k] = kinds[j]);
     }
     const ev = S.plan[idx];
@@ -667,7 +678,7 @@
   function finishStage(score, total) {
     const st = S; st.over = true; clearInterval(st.tick);
     A.stageBar = null; S = null;
-    const lostH = 3 - Math.min(3, st.hearts), timeRatio = st.left / st.limit;
+    const lostH = st.startHearts - Math.min(st.startHearts, st.hearts), timeRatio = st.left / st.limit;
     const stars = 1 + (lostH <= 1 ? 1 : 0) + (timeRatio >= 0.3 ? 1 : 0);
     const res = A.record({ kind: st.s.sk.g, diff: st.s.diff, score, total, stageKey: sKey(st.i), stars, xpMult: st.xpMult,
       key: `${A.me().level}:${st.s.diff}:${st.s.sk.g}:${st.s.sk.m || ""}` });
