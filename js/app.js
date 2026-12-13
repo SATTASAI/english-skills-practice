@@ -248,6 +248,7 @@
 
   function home(opt = {}) {
     const p = A.me(); if (!p) return profiles();
+    if (!p.skill) return skillPicker(true); // ถามระดับผู้เล่นครั้งแรก (ผู้เล่นใหม่และผู้เล่นเดิม)
     const cel = opt.celebrate || null;
     A.idle(() => A.preload([...A.L().words, ...A.L().sentences, ...A.L().passages]));
     endStage(); A.hush(); A.header("English Adventure");
@@ -435,6 +436,7 @@
     el.innerHTML = `<div class="sheet pop-up">
       <div class="sheet-handle"></div>
       <button data-m="learn"><span>📚</span><b>เรียนรู้คำศัพท์</b><small>ดูภาพ ฟังเสียง ทบทวนคำทีละหมวด</small></button>
+      <button data-m="skill"><span>🎚️</span><b>ระดับผู้เล่น</b><small>${(SKILLS[p.skill] || {}).name || "ยังไม่ได้เลือก"}</small></button>
       <button data-m="skills"><span>🎯</span><b>ฝึกอิสระ 4 ทักษะ</b><small>เลือกทักษะ ระดับ และหมวดเอง</small></button>
       <button data-m="games"><span>🎮</span><b>มินิเกม</b><small>เล่น 5 เกมแบบเต็ม</small></button>
       <button data-m="badges"><span>🏅</span><b>เหรียญตรา</b><small>${p.badges.length}/${A.BADGES.length} เหรียญ</small></button>
@@ -447,7 +449,7 @@
     el.onclick = e => { if (e.target === el) close(); };
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
       close();
-      ({ learn, skills: () => chooser("skills"), games: () => chooser("games"), badges, sound: soundTest, switch: profiles, classroom })[b.dataset.m]();
+      ({ learn, skill: () => skillPicker(false), skills: () => chooser("skills"), games: () => chooser("games"), badges, sound: soundTest, switch: profiles, classroom })[b.dataset.m]();
     });
   }
 
@@ -477,7 +479,7 @@
       </div>
       <div class="actions"><button class="btn big" id="go">เริ่มด่าน ▶</button><button class="btn alt" id="back">🗺️ แผนที่</button></div>`);
     A.byId("back").onclick = home;
-    A.byId("go").onclick = () => startStage(i);
+    A.byId("go").onclick = () => goStage(i);
   }
 
   // ---------- เครื่องยนต์ด่าน: หัวใจ / เวลา / อีเวนต์ / มินิเกม ----------
@@ -765,23 +767,86 @@
     A.$app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => learnTopic(L.topics[+b.dataset.t]));
     A.byId("back").onclick = home;
   }
-  function learnTopic(t) {
+  function learnTopic(t, o = {}) {
+    // o.then = ไปเล่นด่านต่อ · o.must = ต้องแตะฟังครบทุกบัตรก่อน (Beginner) · o.back = ปุ่มย้อนกลับ
+    const heard = new Set(), n = t.words.length, key = learnKey(t);
     A.header(`📚 ${t.name}`);
     A.preload(t.words);
     A.render(`
-      <div class="card slim center"><b>${esc(t.name)}</b> · ${t.words.length} คำ <span class="muted small">· แตะบัตรเพื่อฟัง · 🐢 ฟังช้า</span></div>
+      ${o.must ? `<div class="card slim center learn-must">🌱 เรียนคำศัพท์หมวดนี้ก่อนเล่นนะ · แตะฟังให้ครบทุกบัตร</div>` : ""}
+      <div class="card slim center"><b>${esc(t.name)}</b> · ${n} คำ <span class="muted small">· แตะบัตรเพื่อฟัง · 🐢 ฟังช้า</span>
+        <div class="learn-prog"><div id="lpFill" style="width:0%"></div><span id="lpTxt">ฟังแล้ว 0/${n}</span></div></div>
       <div class="learn-grid">
         ${t.words.map((w, k) => `<div class="learn-card pop-in" style="animation-delay:${Math.min(k, 16) * 25}ms" data-k="${k}">
           ${A.img(w, "lc-img")}<b class="lc-en">${esc(w.en)}</b><span class="lc-th">${esc(w.th)}</span>
           <button class="lc-slow" data-slow="${k}" aria-label="ฟังช้า">🐢</button></div>`).join("")}
       </div>
-      <div class="actions"><button class="btn alt" id="back">◀ เลือกหมวด</button></div>`);
+      <div class="actions">${o.then ? `<button class="btn big" id="ready" ${o.must ? "disabled" : ""}>พร้อมแล้ว เริ่มด่าน ▶</button>` : ""}
+        <button class="btn alt" id="back">${o.back ? "◀ กลับ" : "◀ เลือกหมวด"}</button></div>`);
+    const prog = () => {
+      A.byId("lpFill").style.width = heard.size / n * 100 + "%";
+      A.byId("lpTxt").textContent = heard.size >= n ? "✔ ฟังครบทุกคำแล้ว" : `ฟังแล้ว ${heard.size}/${n}`;
+      if (heard.size >= n) {
+        const p = A.me(); p.learned ||= [];
+        if (!p.learned.includes(key)) { p.learned.push(key); A.save(); A.sfx("win"); }
+        const r = A.byId("ready"); if (r) { r.disabled = false; r.classList.add("pulse-soft"); }
+      }
+    };
     A.$app.querySelectorAll(".learn-card").forEach(c => c.onclick = e => {
-      const w = t.words[+c.dataset.k], slow = !!e.target.closest("[data-slow]");
+      const k = +c.dataset.k, w = t.words[k], slow = !!e.target.closest("[data-slow]");
       A.speak(w.en, slow);
-      c.classList.remove("say"); void c.offsetWidth; c.classList.add("say");
+      c.classList.remove("say"); void c.offsetWidth; c.classList.add("say", "heard");
+      heard.add(k); prog();
     });
-    A.byId("back").onclick = learn;
+    const r = A.byId("ready"); if (r) r.onclick = () => { if (!r.disabled) o.then(); };
+    A.byId("back").onclick = o.back || learn;
+  }
+
+  // ---------- ระดับผู้เล่น: Beginner / Amateur / Professional ----------
+  const SKILLS = {
+    beginner: { name: "Beginner", icon: "🌱", desc: "มือใหม่ · ต้องเรียนคำศัพท์ของหมวดก่อนเล่นด่านหมวดนั้น" },
+    amateur: { name: "Amateur", icon: "🔥", desc: "พอได้ · ด่านที่ยากขึ้น ระบบจะถามว่าจะเรียนคำศัพท์ก่อนไหม" },
+    pro: { name: "Professional", icon: "⚡", desc: "เก่งแล้ว · เล่นได้เลย เข้าโหมดเรียนรู้เองได้ทุกเมื่อ" }
+  };
+  const learnKey = t => `${A.me().level}:${t.id}`;
+  const isLearned = t => (A.me().learned || []).includes(learnKey(t));
+  const TIER_RANK = { easy: 0, medium: 1, hard: 2, veryhard: 3, hardest: 4 };
+  function skillPicker(first) {
+    const p = A.me();
+    A.header("🎚️ ระดับผู้เล่น");
+    A.render(`
+      <div class="card center pop-in">
+        <h2>${first ? `สวัสดี ${esc(p.name)}! ` : ""}คุณอยู่ระดับไหน?</h2>
+        <p class="muted">เลือกระดับที่ตรงกับตัวเอง เปลี่ยนได้ทุกเมื่อที่เมนู ☰ → ระดับผู้เล่น</p>
+      </div>
+      <div class="skill-pick">
+        ${Object.entries(SKILLS).map(([k, x], j) => `<button class="skill-opt pop-in ${p.skill === k ? "on" : ""}" style="animation-delay:${j * 70}ms" data-s="${k}">
+          <span class="so-ico">${x.icon}</span><b>${x.name}</b><small>${x.desc}</small></button>`).join("")}
+      </div>
+      ${first ? "" : `<div class="actions"><button class="btn alt" id="back">🗺️ แผนที่</button></div>`}`);
+    A.$app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+      p.skill = b.dataset.s; A.save(); A.sfx("ok");
+      A.toast(`ระดับผู้เล่น: ${SKILLS[p.skill].name}`); home();
+    });
+    const bk = A.byId("back"); if (bk) bk.onclick = home;
+  }
+  // เริ่มด่านตามระดับผู้เล่น
+  function goStage(i) {
+    const p = A.me(), s = stageInfo(i), t = s.topic;
+    const play = () => startStage(i), learnFirst = must => learnTopic(t, { must, then: play, back: () => stageIntro(i) });
+    if (p.skill === "beginner" && !isLearned(t)) return learnFirst(true);
+    if (p.skill === "amateur" && i > 0 && TIER_RANK[s.tier] > TIER_RANK[tierOf(i - 1)]) {
+      const el = document.createElement("div");
+      el.className = "ev-wrap";
+      el.innerHTML = `<div class="ev-card ev-mini"><div class="ev-icon">${s.T.icon}</div><h2>ด่านนี้ยากขึ้น!</h2>
+        <p>ระดับ <b>${s.T.name}</b> · หมวด <b>${esc(t.name)}</b><br>อยากทบทวนคำศัพท์ก่อนเล่นไหม?</p>
+        <div class="cel-btns"><button class="btn" id="aLearn">📚 เรียนก่อน</button><button class="btn alt" id="aPlay">▶ เล่นเลย</button></div></div>`;
+      document.body.appendChild(el);
+      el.querySelector("#aLearn").onclick = () => { el.remove(); learnFirst(false); };
+      el.querySelector("#aPlay").onclick = () => { el.remove(); play(); };
+      return;
+    }
+    play();
   }
 
   function chooser(kind) {
