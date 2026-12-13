@@ -613,3 +613,16 @@ body.warping #app { animation: shake .3s 4 .9s; }
 .advmap .map-portal:not(.open) .mp-ring::before, .advmap .map-portal:not(.open) .mp-ring img { animation-duration: 14s; }
 .advmap .map-portal.open .mp-ring { filter: drop-shadow(0 0 16px #c86bff) drop-shadow(0 0 30px #7b5cff); animation: pulse 1.6s infinite; }
 .advmap .map-portal.open .mp-label { background: linear-gradient(90deg, #7b5cff, #c86bff); color: #fff; border-color: #fff3; }
+
+/* ---------- เรียนรู้คำศัพท์ (Learning) ---------- */
+.learn-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 10px 0; }
+.learn-topic { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 16px; background: #fff; border: 2px solid #f1d58b; box-shadow: 0 4px 0 #e2c27a; cursor: pointer; font: inherit; color: var(--ink); }
+.learn-topic .lt-img { width: 64px; height: 64px; object-fit: contain; }
+.learn-topic b { font-size: .9rem; } .learn-topic small { color: #8a7a60; font-size: .72rem; }
+.learn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 10px 0; }
+.learn-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px 12px; border-radius: 18px; background: #fff; border: 2px solid #dfe6f5; box-shadow: 0 4px 0 #c8d0e2; cursor: pointer; user-select: none; }
+.learn-card .lc-img { width: 100%; max-width: 120px; aspect-ratio: 1; object-fit: contain; }
+.learn-card .lc-en { font-size: 1.15rem; color: #1d3c6e; }
+.learn-card .lc-th { font-size: .85rem; color: #6b6b6b; }
+.learn-card .lc-slow { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: #eef3ff; font-size: 1rem; cursor: pointer; }
+.learn-card.say { animation: boing .45s; border-color: #ffc93c; }
