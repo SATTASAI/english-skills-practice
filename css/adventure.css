@@ -115,3 +115,8 @@ body:has(.advmap) .mascot-wrap .mascot {filter:drop-shadow(0 2px 4px #2e392b);}
 .advmap .world-band[data-world="03-underwater-kingdom"],
 .advmap .world-band[data-world="05-cosmic-realm"] {background-color:#152f56;}
 .advmap .band-label {max-width:92%;overflow:hidden;text-overflow:ellipsis;}
+/* ด่านยากมาก (20) / ยากที่สุด (30) ของทุกโลก */
+.advmap .node.t-veryhard {background:radial-gradient(circle at 32% 23%,#ffb3a1,#d23b2a 55%,#7a1810);}
+.advmap .node.t-hardest {background:radial-gradient(circle at 32% 23%,#ff9de0,#9b1fb8 50%,#3a0b52);box-shadow:inset 0 0 0 2px #fff2b5,0 5px 0 #5a1670,0 0 18px #d14bff;}
+.advmap .node.t-hardest:not(.locked) {animation:hardestGlow 1.8s ease-in-out infinite;}
+@keyframes hardestGlow {50% {box-shadow:inset 0 0 0 2px #fff2b5,0 5px 0 #5a1670,0 0 30px #ff6bff;}}
