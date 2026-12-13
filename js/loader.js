@@ -37,21 +37,32 @@
     const el = document.createElement("div");
     el.id = "loader"; el.className = "loader";
     el.innerHTML = `
-      <div class="ld-card">
-        <div class="mascot bob ld-mascot">${A.MASCOT}</div>
-        <h2>English 4 Skills</h2>
-        <div class="ld-word" id="ldWord"></div>
-        <div class="ld-bar"><div id="ldFill"></div></div>
-        <div class="ld-pct" id="ldPct">กำลังเตรียมด่าน… 0%</div>
+      <section class="ld-card" aria-labelledby="ldTitle">
+        <div class="ld-heading">
+          <img class="ld-mascot" src="img/p46-owl.webp?v=${A.IMG_V}" alt="" width="56" height="56">
+          <h2 id="ldTitle" lang="en">English<br>Adventure</h2>
+        </div>
+        <figure class="ld-page">
+          <figcaption>คำศัพท์ก่อนเริ่มเกม</figcaption>
+          <div class="ld-word" id="ldWord"></div>
+        </figure>
         <p class="ld-tip" id="ldTip"></p>
-        <button class="btn ld-go" id="ldGo" hidden>▶ แตะเพื่อเริ่ม</button>
-      </div>`;
+        <div class="ld-progress">
+          <div class="ld-status">
+            <span id="ldStatus" role="status">กำลังเตรียมเกม…</span>
+            <span id="ldPct" aria-hidden="true">0%</span>
+          </div>
+          <div class="ld-bar" id="ldBar" role="progressbar" aria-label="ความคืบหน้าการโหลดเกม"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="ldFill"></div></div>
+        </div>
+        <button type="button" class="ld-go" id="ldGo" disabled>ปิดสมุดแล้วเริ่มเกม</button>
+      </section>`;
     document.body.appendChild(el);
     let k = Math.floor(Math.random() * TIPS.length);
     const show = () => {
       const w = words[Math.floor(Math.random() * words.length)];
-      A.byId("ldWord").innerHTML = w ? `${A.img(w, "ld-img")}<b>${A.esc(w.en)}</b><span>${A.esc(w.th)}</span>` : "";
-      A.byId("ldTip").textContent = "💡 " + TIPS[k++ % TIPS.length];
+      A.byId("ldWord").innerHTML = w ? `${A.img(w, "ld-img")}<b lang="en">${A.esc(w.en)}</b><span>${A.esc(w.th)}</span>` : "";
+      A.byId("ldTip").textContent = TIPS[k++ % TIPS.length];
     };
     show();
     const timer = setInterval(show, 2600);
@@ -101,17 +112,22 @@
     const { core, imgs } = urls();
     const v = view();
     const fill = A.byId("ldFill"), pct = A.byId("ldPct");
+    const bar = A.byId("ldBar"), status = A.byId("ldStatus"), go = A.byId("ldGo");
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
     fetchAll(core, (d, n) => {
       const p = n ? Math.round(d / n * 100) : 100;
-      fill.style.width = p + "%"; pct.textContent = `กำลังเตรียมด่าน… ${p}%`;
+      fill.style.width = p + "%";
+      pct.textContent = p + "%";
+      bar.setAttribute("aria-valuenow", p);
     }).then(({ failed }) => {
-      pct.textContent = failed ? `พร้อมแล้ว (โหลดไม่ได้ ${failed} ไฟล์ ต่อเน็ตแล้วจะโหลดให้ใหม่)` : "พร้อมแล้ว!";
+      status.textContent = failed ? `พร้อมแล้ว (โหลดไม่ได้ ${failed} ไฟล์ ต่อเน็ตแล้วจะโหลดให้ใหม่)` : "พร้อมแล้ว!";
       // ภาพคำศัพท์: โหลดต่อเบื้องหลังระหว่างเล่น (ภาพที่ยังไม่มีในเครื่องจะโหลดตอนแสดงผลตามปกติ)
       fetchAll(imgs, () => {}, 6, core).catch(() => {});
-      const go = A.byId("ldGo");
-      go.hidden = false; go.focus();
+      v.el.classList.add("ready");
+      go.disabled = false;
+      go.focus({ preventScroll: true });
       go.onclick = () => {
+        go.disabled = true;
         A.sfx && A.sfx("ok");
         v.stop(); v.el.classList.add("out");
         setTimeout(() => v.el.remove(), 350);
