@@ -434,6 +434,7 @@
     el.className = "sheet-wrap";
     el.innerHTML = `<div class="sheet pop-up">
       <div class="sheet-handle"></div>
+      <button data-m="learn"><span>📚</span><b>เรียนรู้คำศัพท์</b><small>ดูภาพ ฟังเสียง ทบทวนคำทีละหมวด</small></button>
       <button data-m="skills"><span>🎯</span><b>ฝึกอิสระ 4 ทักษะ</b><small>เลือกทักษะ ระดับ และหมวดเอง</small></button>
       <button data-m="games"><span>🎮</span><b>มินิเกม</b><small>เล่น 5 เกมแบบเต็ม</small></button>
       <button data-m="badges"><span>🏅</span><b>เหรียญตรา</b><small>${p.badges.length}/${A.BADGES.length} เหรียญ</small></button>
@@ -446,7 +447,7 @@
     el.onclick = e => { if (e.target === el) close(); };
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
       close();
-      ({ skills: () => chooser("skills"), games: () => chooser("games"), badges, sound: soundTest, switch: profiles, classroom })[b.dataset.m]();
+      ({ learn, skills: () => chooser("skills"), games: () => chooser("games"), badges, sound: soundTest, switch: profiles, classroom })[b.dataset.m]();
     });
   }
 
@@ -750,6 +751,39 @@
 
 
   // ---------- หน้าเลือกกิจกรรม (ฝึกทักษะ / มินิเกม) ----------
+  // ---------- เรียนรู้คำศัพท์ (Learning): บัตรภาพจากในเกม แตะฟังเสียง ไม่มีคะแนน ----------
+  function learn() {
+    const L = A.L();
+    A.header("📚 เรียนรู้คำศัพท์");
+    A.render(`
+      <div class="card slim"><p class="muted">เลือกหมวด แล้วแตะบัตรเพื่อฟังเสียงคำศัพท์</p></div>
+      <div class="learn-topics">
+        ${L.topics.map((t, k) => `<button class="learn-topic pop-in" style="animation-delay:${Math.min(k, 12) * 30}ms" data-t="${k}">
+          ${A.img(t.cover, "lt-img")}<b>${esc(t.name)}</b><small>${t.words.length} คำ</small></button>`).join("")}
+      </div>
+      <div class="actions"><button class="btn alt" id="back">🗺️ แผนที่</button></div>`);
+    A.$app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => learnTopic(L.topics[+b.dataset.t]));
+    A.byId("back").onclick = home;
+  }
+  function learnTopic(t) {
+    A.header(`📚 ${t.name}`);
+    A.preload(t.words);
+    A.render(`
+      <div class="card slim center"><b>${esc(t.name)}</b> · ${t.words.length} คำ <span class="muted small">· แตะบัตรเพื่อฟัง · 🐢 ฟังช้า</span></div>
+      <div class="learn-grid">
+        ${t.words.map((w, k) => `<div class="learn-card pop-in" style="animation-delay:${Math.min(k, 16) * 25}ms" data-k="${k}">
+          ${A.img(w, "lc-img")}<b class="lc-en">${esc(w.en)}</b><span class="lc-th">${esc(w.th)}</span>
+          <button class="lc-slow" data-slow="${k}" aria-label="ฟังช้า">🐢</button></div>`).join("")}
+      </div>
+      <div class="actions"><button class="btn alt" id="back">◀ เลือกหมวด</button></div>`);
+    A.$app.querySelectorAll(".learn-card").forEach(c => c.onclick = e => {
+      const w = t.words[+c.dataset.k], slow = !!e.target.closest("[data-slow]");
+      A.speak(w.en, slow);
+      c.classList.remove("say"); void c.offsetWidth; c.classList.add("say");
+    });
+    A.byId("back").onclick = learn;
+  }
+
   function chooser(kind) {
     const p = A.me(), L = A.L();
     const acts = kind === "skills" ? SKILL_ACTS : GAME_ACTS;
