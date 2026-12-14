@@ -57,7 +57,8 @@
     const pool = mode === "sentence" ? ctx.sentences : ctx.words;
     const qs = pick(pool, Math.min(6, pool.length));
     qs.forEach(q => ctx.used && ctx.used.add(q.en));
-    const th = { easy: [35, 55, 75], medium: [45, 65, 82], hard: [55, 75, 90] }[ctx.diff];
+    // เกณฑ์ดาว (% ความใกล้เคียง) แบบผ่อนปรน ใช้เท่ากันทุกระดับ · 1 ดาวขึ้นไป = ผ่าน
+    const th = [25, 40, 60];
     const starsOf = pct => pct >= th[2] ? 3 : pct >= th[1] ? 2 : pct >= th[0] ? 1 : 0;
     const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;

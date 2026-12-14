@@ -312,10 +312,12 @@
     .replace(/z/g, "s").replace(/wh/g, "w").replace(/kn/g, "n").replace(/wr/g, "r").replace(/gh/g, "").replace(/th/g, "t")
     .replace(/(ee|ea|ie|ey)/g, "i").replace(/(oo|ou|ew|ue)/g, "u").replace(/y$/, "i").replace(/e$/, "").replace(/(.)\1+/g, "$1");
   const canon = s => norm(s).split(" ").filter(Boolean).map(w => HOMO[w] || w);
+  // ตัดท้ายคำ (cats/cat, jumped/jump, playing/play) ให้นับว่าเป็นคำเดียวกัน
+  const stem = w => w.length > 3 ? w.replace(/(ing|ed|es|s)$/, "") : w;
   const wordSim = (a, b) => {
-    if (a === b) return 1;
-    const v = Math.max(ratio(a, b), ratio(phon(a), phon(b)) * 0.95);
-    return phon(a)[0] === phon(b)[0] ? v : v * 0.7; // เสียงต้นคำต่าง (fish/dish) ถือว่าผิดมากกว่า
+    if (a === b || stem(a) === stem(b)) return 1;
+    // ตรวจแบบผ่อนปรน: ใกล้เคียงก็พอ ไม่หักคะแนนเมื่อเสียงต้นคำต่าง
+    return Math.max(ratio(a, b), ratio(phon(a), phon(b)) * 0.95);
   };
   A.similarity = (target, heard) => {
     const T = canon(target), Hd = canon(heard);
