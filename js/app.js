@@ -122,7 +122,7 @@
 
 
   // ---------- หน้าแรก = แผนที่ผจญภัย ----------
-  // เส้นทางไม่สิ้นสุด: 1–10 ง่าย, 11–20 กลาง, 21–30 ยาก, 31+ ช่วงตำนาน (ยากขึ้นเรื่อย ๆ) · โซนละ 3 ด่านตามหมวดคำศัพท์
+  // เส้นทางไม่สิ้นสุด: EP ละ 30 ด่าน ยากขึ้นทีละ EP (ดู tierFor) · โซนละ 3 ด่านตามหมวดคำศัพท์
   const BASE_N = 30;
   A.STAGE_COUNT = BASE_N;
   const SKILL_CYCLE = [
@@ -138,8 +138,10 @@
     { g: "falling", icon: "🌧️", name: "คำหล่นจากฟ้า" }, { g: "quiz", icon: "⚡", name: "ตอบไวจับเวลา" },
     { g: "wordsearch", icon: "🔍", name: "หาคำศัพท์" }
   ];
-  // ความยากทุก EP (โลกละ 30 ด่าน): ด่านทั่วไปสุ่มง่าย/กลาง (คงที่ต่อด่าน) · ด่าน 10 ยาก · 20 ยากมาก · 30 ยากที่สุด
-  // ยากมาก/ยากที่สุด ใช้เนื้อหาระดับยาก แล้วเพิ่มแรงกดดัน (เวลาน้อยลง อีเวนต์มากขึ้น หัวใจน้อยลง)
+  // ความยากตาม EP (โลกละ 30 ด่าน): EP สูงขึ้น = ยากขึ้นทั้ง EP (ด่านฝึกทักษะและมินิเกม)
+  // เนื้อหาด่านทั่วไป: EP1 ง่าย · EP2 ง่าย/กลาง · EP3 กลาง · EP4 กลาง/ยาก · EP5+ ยาก
+  // ด่านบอส 10/20/30: ยากกว่าพื้นฐานของ EP 1/2/3 ขั้น (ง่าย → กลาง → ยาก → ยากมาก → ยากที่สุด)
+  // แรงกดดันตาม EP: เวลาลด 5%/EP (ต่ำสุด 60%) · อีเวนต์ EP1–2: 1, EP3–7: 2, EP8+: 3 · หัวใจ 2 ตั้งแต่ EP8 · มินิเกมเร็วขึ้นหลัง EP5
   const TIERS = {
     easy: { ...A.DIFFS.easy, time: 1, events: 1, hearts: 3 },
     medium: { ...A.DIFFS.medium, time: 1, events: 1, hearts: 3 },
@@ -147,15 +149,24 @@
     veryhard: { name: "ยากมาก", icon: "💥", time: 0.85, events: 2, hearts: 3 },
     hardest: { name: "ยากที่สุด", icon: "☄️", time: 0.7, events: 3, hearts: 2 }
   };
-  const tierOf = i => {
-    const j = i % 30;
-    if (j === 9) return "hard";
-    if (j === 19) return "veryhard";
-    if (j === 29) return "hardest";
-    const r = Math.sin(i * 12.9898 + 78.233) * 43758.5453; // สุ่มแบบคงที่ตามหมายเลขด่าน
-    return r - Math.floor(r) < 0.5 ? "easy" : "medium";
+  const STEPS = ["easy", "medium", "hard", "veryhard", "hardest"];
+  const epOf = i => Math.floor(i / 30) + 1;
+  const rnd = i => { const r = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return r - Math.floor(r); }; // สุ่มแบบคงที่ตามหมายเลขด่าน
+  const baseStep = i => {
+    const ep = epOf(i);
+    return ep === 1 ? 0 : ep === 2 ? (rnd(i) < 0.5 ? 0 : 1) : ep === 3 ? 1 : ep === 4 ? (rnd(i) < 0.5 ? 1 : 2) : 2;
   };
-  const diffOf = i => { const t = tierOf(i); return t === "easy" || t === "medium" ? t : "hard"; };
+  const tierOf = i => STEPS[Math.min(4, baseStep(i) + ({ 9: 1, 19: 2, 29: 3 }[i % 30] || 0))];
+  const diffOf = i => { const t = tierOf(i); return t === "veryhard" || t === "hardest" ? "hard" : t; };
+  const miniDiffOf = i => STEPS[baseStep(i)]; // มินิเกมใช้ระดับพื้นฐานของ EP
+  const tierFor = i => {
+    const b = TIERS[tierOf(i)], ep = epOf(i);
+    return { ...b, ep,
+      time: Math.max(0.5, b.time * Math.max(0.6, 1 - 0.05 * (ep - 1))), // รวมด่านบอสแล้วไม่ต่ำกว่า 50% กันเวลาน้อยจนเล่นไม่ทัน
+      events: Math.max(b.events, ep <= 2 ? 1 : ep <= 7 ? 2 : 3),
+      hearts: Math.min(b.hearts, ep >= 8 ? 2 : 3),
+      boost: ep > 5 ? Math.min(1.5, 1 + 0.1 * (ep - 5)) : 1 }; // ความเร็วมินิเกม
+  };
   const sKey = i => `${A.me().level}:m:${i}`;
   const starsAt = i => A.me().stages[sKey(i)] || 0;
   const isOpen = i => i === 0 || starsAt(i - 1) >= 1;
@@ -170,7 +181,7 @@
     }
     // มินิเกมประจำด่าน: สุ่มแบบคงที่ตามหมายเลขด่าน
     const mini = MINI[(i * 7 + 3) % MINI.length];
-    return { i, diff, tier, T: TIERS[tier], sk, topic, passage, mini, boss: (i + 1) % 10 === 0 };
+    return { i, diff, tier, T: tierFor(i), sk, topic, passage, mini, miniDiff: miniDiffOf(i), boss: (i + 1) % 10 === 0 };
   }
 
   // A world uses one original raster scene for thirty consecutive stages.
@@ -631,7 +642,8 @@
     const m = S.s.mini;
     overlay(`<div class="ev-icon">${m.icon}</div><h2>มินิเกมโบนัส!</h2><p><b>${m.name}</b><br>ทำได้ครึ่งหนึ่งขึ้นไป รับรางวัลพิเศษ (เวลาหยุดเดินระหว่างเล่น)</p>`, "ev-mini", "เล่นเลย 🎮", () => {
       S.paused = true; S.inMini = true;
-      const ctx = makeCtx({ diff: S.s.diff, topic: S.s.topic.id });
+      const ctx = makeCtx({ diff: S.s.miniDiff, topic: S.s.topic.id });
+      ctx.boost = S.s.T.boost; // EP สูง มินิเกมเร็วขึ้น
       // มินิเกมโบนัสใช้คำที่ยังไม่ได้เล่นในด่านก่อน ถ้าไม่พอเติมจากหมวดถัดไป
       const T = A.L().topics, ti = T.findIndex(t => t.id === S.s.topic.id);
       const fresh = ctx.words.filter(w => !(S.used && S.used.has(w.en)));
