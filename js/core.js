@@ -373,10 +373,10 @@
     return btoa(bin);
   };
 
-  // ---------- ถอดคำในเครื่อง (Whisper tiny.en ผ่าน Transformers.js) ----------
-  // โหลดครั้งแรกเมื่อเข้าด่านพูด (~40 MB) แล้วเก็บในแคชของเบราว์เซอร์ · ถ้าโหลดไม่ได้/ยังไม่เสร็จ/เครื่องช้า ส่งเซิร์ฟเวอร์แทน
+  // ---------- ถอดคำในเครื่อง (Whisper base.en ผ่าน Transformers.js) ----------
+  // โหลดครั้งแรกเมื่อเข้าด่านพูด (~80 MB) แล้วเก็บในแคชของเบราว์เซอร์ · ถ้าโหลดไม่ได้/ยังไม่เสร็จ/เครื่องช้า ส่งเซิร์ฟเวอร์แทน
   const ASR_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
-  const ASR_MODEL = "Xenova/whisper-tiny.en";
+  const ASR_MODEL = "Xenova/whisper-base.en";
   const ASR = A.asr = { state: "idle", pct: 0, slow: false, pipe: null, err: "", onChange: null };
   const asrEmit = () => { try { ASR.onChange && ASR.onChange(ASR); } catch {} };
   A.asrPrepare = () => {

@@ -122,7 +122,9 @@
     }).then(({ failed }) => {
       status.textContent = failed ? `พร้อมแล้ว (โหลดไม่ได้ ${failed} ไฟล์ ต่อเน็ตแล้วจะโหลดให้ใหม่)` : "พร้อมแล้ว!";
       // ภาพคำศัพท์: โหลดต่อเบื้องหลังระหว่างเล่น (ภาพที่ยังไม่มีในเครื่องจะโหลดตอนแสดงผลตามปกติ)
-      fetchAll(imgs, () => {}, 6, core).catch(() => {});
+      // ภาพเสร็จแล้วค่อยโหลดโมเดลถอดเสียง (ด่านพูด) ต่อเบื้องหลัง ไม่แย่งเน็ตกับตัวเกม · ถ้าเข้าด่านพูดก่อน ด่านพูดจะเริ่มโหลดเอง
+      const asrLater = () => A.canRec && A.asrPrepare && A.idle(() => A.asrPrepare());
+      fetchAll(imgs, () => {}, 6, core).catch(() => {}).then(asrLater);
       v.el.classList.add("ready");
       go.disabled = false;
       go.focus({ preventScroll: true });
