@@ -88,13 +88,15 @@
         { i, n: qs.length, info: `ข้อ ${i + 1}/${qs.length}` }));
       const mic = A.byId("mic");
       // ตัวถอดคำในเครื่อง: เริ่มโหลดเมื่อเข้าด่านพูด แสดงความคืบหน้า (ระหว่างโหลดยังพูดได้ ใช้เซิร์ฟเวอร์ตรวจแทน)
-      if (A.canRec) {
-        const show = a => {
-          const el = A.byId("asr"); if (!el) return;
-          el.textContent = a.state === "loading" ? `กำลังโหลดตัวตรวจเสียงในเครื่อง ${a.pct}% (ครั้งแรกครั้งเดียว)` : a.state === "ready" ? "✓ ตรวจเสียงในเครื่อง" : "";
-        };
-        A.asr.onChange = show; A.asrPrepare(); show(A.asr);
-      }
+      // แสดงชื่อโมเดลตรวจคำที่ใช้อยู่ (หลังพูด = ตัวที่ตรวจคำล่าสุดจริง)
+      const showAsr = () => {
+        const el = A.byId("asr"); if (!el) return;
+        if (!A.canRec) { el.textContent = A.canListen ? "ตัวตรวจคำ: ระบบจับเสียงของเบราว์เซอร์" : ""; return; }
+        const a = A.asr;
+        el.textContent = `ตัวตรวจคำ: ${A.sttLabel()}` + (a.state === "loading" ? ` · กำลังโหลด ${A.stt.local} ${a.pct}% (ครั้งแรกครั้งเดียว)` : "");
+      };
+      if (A.canRec) { A.asr.onChange = showAsr; A.asrPrepare(); }
+      showAsr();
       // เครื่องพูดตัวอย่างก่อน แล้วค่อยเปิดไมค์ ป้องกันกดพูดแทรกเสียงเครื่อง
       const lockMic = on => { if (!mic) return; mic.disabled = on; mic.classList.toggle("wait", on); mic.textContent = on ? "🔊 ฟังก่อนนะ…" : (tries ? "🎤 พูดอีกครั้ง" : "🎤 กดแล้วพูด"); };
       const say = slow => {
@@ -119,7 +121,7 @@
           A.byId("stars").innerHTML = A.starStr(st);
           A.byId("heard").textContent = `ได้ยินว่า: "${alts[0] || ""}"`;
           fb(st >= 2, st === 3 ? "ยอดเยี่ยม! ออกเสียงชัดมาก" : st === 2 ? "ดีมาก! เกือบสมบูรณ์" : st === 1 ? "ใกล้แล้ว ลองอีกครั้ง" : "ลองฟังตัวอย่างแล้วพูดใหม่นะ");
-          A.sfx(st >= 2 ? "ok" : "bad"); A.react(st >= 2);
+          A.sfx(st >= 2 ? "ok" : "bad"); A.react(st >= 2); showAsr();
         }, (gotResult, err) => {
           rec = null;
           // ปัญหาจากเครื่อง (ไม่อนุญาตไมค์/ไม่มีเน็ต/ไม่ได้ยินเสียงเลย) ไม่นับเป็นการตอบผิด
