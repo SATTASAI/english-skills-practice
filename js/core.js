@@ -378,6 +378,9 @@
   const ASR_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
   const ASR_MODEL = "Xenova/whisper-base.en";
   const ASR = A.asr = { state: "idle", pct: 0, slow: false, pipe: null, err: "", onChange: null };
+  // ชื่อตัวตรวจคำที่แสดงในด่านพูด (เซิร์ฟเวอร์ส่งชื่อโมเดลจริงกลับมาทุกครั้ง)
+  A.stt = { local: "Whisper " + ASR_MODEL.split("whisper-").pop() + " (ในเครื่อง)", server: "Whisper large-v3-turbo (เซิร์ฟเวอร์)", last: "" };
+  A.sttLabel = () => A.stt.last || (ASR.state === "ready" && !ASR.slow ? A.stt.local : A.stt.server);
   const asrEmit = () => { try { ASR.onChange && ASR.onChange(ASR); } catch {} };
   A.asrPrepare = () => {
     // iPhone/iPad: ไม่โหลดโมเดลในเครื่อง (หน่วยความจำไม่พอ Safari ปิดหน้าแล้วเกมเริ่มใหม่) ถอดคำที่เซิร์ฟเวอร์ทุกครั้ง
@@ -424,8 +427,9 @@
       if (!speech) return end(false, "no-speech");
       onInterim && onInterim("…กำลังตรวจเสียง");
       const pcm = to16k(chunks, rate);
-      const got = text => {
+      const got = (text, by) => {
         if (cancelled) return end(false, "aborted");
+        A.stt.last = by;
         L("text:" + (text || "-"));
         if (!text) return end(false, "no-speech");
         onResult([text]); end(true, "");
@@ -437,13 +441,14 @@
             let j = null; try { j = JSON.parse(t); } catch {}
             if (cancelled) return end(false, "aborted");
             if (!r.ok || !j) { L(`http${r.status}:${(j && j.error) || t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 60)}`); return end(false, "server"); }
-            got(j.text || "");
+            if (j.model) A.stt.server = `Whisper ${String(j.model).replace(/^whisper-/, "")} (เซิร์ฟเวอร์)`;
+            got(j.text || "", A.stt.server);
           }))
           .catch(e => { L("fetch:" + (e && e.message || e)); end(false, "network"); });
       };
       if (ASR.state === "ready" && !ASR.slow) {
         L("local");
-        localText(pcm).then(got).catch(e => { L("localErr:" + String((e && e.message) || e).slice(0, 40)); server(); });
+        localText(pcm).then(t => got(t, A.stt.local)).catch(e => { L("localErr:" + String((e && e.message) || e).slice(0, 40)); server(); });
       } else { L("asr:" + ASR.state + (ASR.slow ? "-slow" : "")); server(); }
     };
     A.recording = true; A.hush(); A.stopSfx();
