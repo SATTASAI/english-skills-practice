@@ -406,7 +406,7 @@
     return String((out && out.text) || "").replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   };
 
-  const listenRec = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
+  const listenRec = (onResult, onEnd, { onInterim, onReady, maxMs = 6000 } = {}) => {
     let cancelled = false, ended = false, stopped = false, stream = null, src = null, node = null, timer = 0;
     const chunks = [], t0 = Date.now(), log = A.srLog = ["rec"];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
@@ -421,7 +421,7 @@
       if (!done && !cancelled) A.toast(A.SR_TIPS[err] || "จับเสียงไม่สำเร็จ ลองใหม่อีกครั้ง");
       onEnd(done, cancelled ? "aborted" : err);
     };
-    let speech = false, quiet = 0, floor = 0, floorN = 0, rate = 48000;
+    let speech = false, quiet = 0, floor = 0, floorN = 0, rate = 48000, ready = false;
     const send = () => {
       if (stopped) return; stopped = true; clearTimeout(timer);
       const wasCancelled = cancelled; cleanup();
@@ -467,19 +467,24 @@
       const dur = 4096 / rate * 1000;
       node.onaudioprocess = e => {
         if (stopped) return;
+        // ไมค์รับเสียงได้จริงแล้ว: บอกผู้เล่นให้เริ่มพูด และเริ่มนับเวลาสูงสุดจากตอนนี้
+        if (!ready) { ready = true; L("ready"); clearTimeout(timer); timer = setTimeout(send, maxMs); onReady && onReady(); }
         const d = e.inputBuffer.getChannelData(0);
-        chunks.push(new Float32Array(d));
+        chunks.push(new Float32Array(d)); // เก็บทุกช่วง รวมช่วงวัดเสียงรบกวน เผื่อเด็กพูดทันที
         let sum = 0; for (let k = 0; k < d.length; k++) sum += d[k] * d[k];
         const rms = Math.sqrt(sum / d.length);
-        // ช่วงแรก ~0.25 วิ วัดเสียงรบกวนพื้นหลัง แล้วถือว่าเริ่มพูดเมื่อดังกว่าพื้นหลังชัดเจน
-        if (floorN < 3) { floor = (floor * floorN + rms) / ++floorN; return; }
+        // ช่วงแรก ~0.25 วิ วัดเสียงรบกวนพื้นหลัง · ถ้าดังระดับคนพูดถือว่าเริ่มพูดแล้ว ไม่นับเป็นเสียงรบกวน · จำกัดเพดานเสียงรบกวน
+        if (floorN < 3 && !speech) {
+          if (rms > 0.04) { speech = true; L("speech+early"); onInterim && onInterim("🎙️ …"); }
+          else { floor = Math.min(0.02, (floor * floorN + rms) / ++floorN); return; }
+        }
         const loud = rms > Math.max(0.015, floor * 2.5);
         if (loud) { if (!speech) { speech = true; L("speech+"); onInterim && onInterim("🎙️ …"); } quiet = 0; }
         else if (speech && (quiet += dur) >= 900) { L("speech-"); send(); } // เงียบ 0.9 วิหลังพูด = พูดจบ
       };
       src.connect(node); node.connect(micAC.destination);
     }).catch(e => end(false, e && e.name === "NotAllowedError" ? "not-allowed" : "audio-capture"));
-    timer = setTimeout(send, maxMs);
+    timer = setTimeout(send, maxMs + 5000); // กันค้าง: ไมค์ไม่เปิดเลย (นับใหม่เมื่อไมค์พร้อม)
     return {
       stop: () => send(),
       abort: () => { cancelled = true; if (!stopped) send(); }
@@ -491,7 +496,7 @@
     if (A.canRec) return listenRec(onResult, onEnd, opts);
     return listenNative(onResult, onEnd, opts);
   };
-  const listenNative = (onResult, onEnd, { onInterim, maxMs = 6000 } = {}) => {
+  const listenNative = (onResult, onEnd, { onInterim, onReady, maxMs = 6000 } = {}) => {
     let done = false, ended = false, last = "", errCode = "", r = null, timer = 0, cancelled = false;
     const t0 = Date.now(), log = A.srLog = [`tts:${tts ? (tts.speaking ? "speaking" : tts.pending ? "pending" : "idle") : "-"}`];
     const L = ev => log.push(`${ev}@${((Date.now() - t0) / 1000).toFixed(1)}`);
@@ -514,7 +519,7 @@
       r = sharedRec ||= new A.SR();
       r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
       r.busy = true;
-      r.onstart = () => L("start");
+      r.onstart = () => { L("start"); onReady && onReady(); };
       ["audiostart", "soundstart", "speechstart", "speechend", "soundend", "audioend", "nomatch"].forEach(k => r["on" + k] = () => L(k.replace("start", "+").replace("end", "-")));
       r.onresult = e => {
         const res = e.results[e.results.length - 1];
