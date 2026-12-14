@@ -380,6 +380,8 @@
   const ASR = A.asr = { state: "idle", pct: 0, slow: false, pipe: null, err: "", onChange: null };
   const asrEmit = () => { try { ASR.onChange && ASR.onChange(ASR); } catch {} };
   A.asrPrepare = () => {
+    // iPhone/iPad: ไม่โหลดโมเดลในเครื่อง (หน่วยความจำไม่พอ Safari ปิดหน้าแล้วเกมเริ่มใหม่) ถอดคำที่เซิร์ฟเวอร์ทุกครั้ง
+    if (isIOS) { ASR.state = "off"; return; }
     if (ASR.state !== "idle") return;
     ASR.state = "loading"; asrEmit();
     (A.asrLoader ? A.asrLoader() : import(ASR_LIB).then(m => {
