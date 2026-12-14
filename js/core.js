@@ -129,6 +129,28 @@
     timers.forEach(id => { clearTimeout(id); clearInterval(id); }); timers = [];
     rafs.forEach(stop => stop()); rafs = [];
     A.onLeave?.(); A.onLeave = null;
+    A.typeLock(false); // ล็อกหน้าจอของหน้าพิมพ์ ปลดทุกครั้งที่เปลี่ยนหน้า
+  };
+  // ล็อกหน้าจอห้ามเลื่อนขึ้นลงระหว่างพิมพ์ (iPhone เปิดแป้นพิมพ์แล้วหน้าเลื่อน) · แป้นพิมพ์เปิดอยู่ = ย่อเนื้อหาให้พอดีพื้นที่เหนือแป้น
+  const lock = { on: false };
+  lock.tm = e => { if (e.cancelable) e.preventDefault(); };
+  lock.sc = () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); };
+  lock.fit = () => {
+    const vv = window.visualViewport;
+    document.body.classList.toggle("kb-open", !!vv && vv.height < innerHeight * 0.8);
+    lock.sc();
+  };
+  A.typeLock = on => {
+    if (!!on === lock.on) return;
+    lock.on = !!on;
+    const vv = window.visualViewport, f = on ? "addEventListener" : "removeEventListener";
+    document.documentElement.classList.toggle("type-lock", lock.on);
+    document.body.classList.toggle("type-lock", lock.on);
+    if (!on) document.body.classList.remove("kb-open");
+    document[f]("touchmove", lock.tm, { passive: false });
+    window[f]("scroll", lock.sc);
+    if (vv) { vv[f]("resize", lock.fit); vv[f]("scroll", lock.sc); }
+    if (on) lock.fit();
   };
   A.starsFor = pct => pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
   A.starStr = n => "⭐".repeat(n) + '<span class="dim">⭐</span>'.repeat(3 - n);
