@@ -11,7 +11,7 @@
 
   // ---------- จับคู่บัตร ----------
   G.memory = ctx => {
-    const pairs = (ctx.short ? { easy: 3, medium: 4, hard: 5 } : { easy: 4, medium: 6, hard: 8 })[ctx.diff];
+    const pairs = (ctx.short ? { easy: 3, medium: 4, hard: 5 } : { easy: 4, medium: 6, hard: 8 })[ctx.diff] + Math.min(2, Math.floor(((ctx.boost || 1) - 1) * 5)); // EP สูง บัตรมากขึ้น
     const words = pick(poolOf(ctx, pairs), pairs);
     const cards = shuffle(words.flatMap((w, id) => [{ id, face: A.img(w), pic: true, w }, { id, face: w.en, pic: false, w }]));
     let open = [], matched = 0, moves = 0, wrong = null, t0 = Date.now();
@@ -51,7 +51,7 @@
 
   // ---------- เป่าลูกโป่งฟังคำ ----------
   G.balloon = ctx => {
-    const rounds = ctx.short ? 4 : 8, count = { easy: 3, medium: 4, hard: 5 }[ctx.diff], dur = { easy: 9, medium: 7, hard: 5.5 }[ctx.diff];
+    const rounds = ctx.short ? 4 : 8, count = { easy: 3, medium: 4, hard: 5 }[ctx.diff], dur = { easy: 9, medium: 7, hard: 5.5 }[ctx.diff] / (ctx.boost || 1);
     const showText = ctx.diff === "hard";
     const pool = poolOf(ctx, count + 2);
     const colors = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#c77dff", "#ff9f45", "#ff8fab"];
@@ -99,7 +99,8 @@
 
   // ---------- คำหล่นจากฟ้า ----------
   G.falling = ctx => {
-    const cfg = { easy: { every: 3400, fall: 13000 }, medium: { every: 2600, fall: 10000 }, hard: { every: 2000, fall: 8500 } }[ctx.diff];
+    const B = ctx.boost || 1, c0 = { easy: { every: 3400, fall: 13000 }, medium: { every: 2600, fall: 10000 }, hard: { every: 2000, fall: 8500 } }[ctx.diff];
+    const cfg = { every: c0.every / B, fall: c0.fall / B }; // EP สูง คำหล่นเร็วขึ้น
     const pool = poolOf(ctx, 8, w => /^[a-z ]+$/i.test(w.en));
     const nextWord = A.deck(pool); // คำไม่วนซ้ำจนกว่าจะครบทุกคำ
     const TIME = ctx.short ? 30 : 60;
@@ -192,7 +193,7 @@
   // ---------- ตอบไวจับเวลา ----------
   G.quiz = ctx => {
     const nChoice = { easy: 3, medium: 4, hard: 4 }[ctx.diff], target = ({ easy: 8, medium: 10, hard: 12 }[ctx.diff]) / (ctx.short ? 2 : 1);
-    const TIME = ctx.short ? 30 : 60, pool = poolOf(ctx, 6), nextQ = A.deck(pool);
+    const TIME = Math.round((ctx.short ? 30 : 60) / (ctx.boost || 1)), pool = poolOf(ctx, 6), nextQ = A.deck(pool); // EP สูง เวลาสั้นลง
     // เวลาคงที่ไม่มีการเพิ่ม · คอมโบเพิ่ม "คะแนน" แทน: ตอบถูกปกติ +1, คอมโบ 3 ข้อขึ้นไป +2, 6 ข้อขึ้นไป +3
     let left = TIME, points = 0, correct = 0, answered = 0, combo = 0, bestCombo = 0, over = false, q = 0;
     const gainOf = c => c >= 6 ? 3 : c >= 3 ? 2 : 1;
