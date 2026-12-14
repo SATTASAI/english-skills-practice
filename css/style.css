@@ -699,3 +699,18 @@ body.warping #app { animation: shake .3s 4 .9s; }
 .skill-opt .so-ico { grid-row: 1 / 3; font-size: 2.4rem; text-align: center; }
 .skill-opt b { font-size: 1.15rem; } .skill-opt small { color: #6b6b6b; font-size: .85rem; }
 .skill-opt.on { border-color: #ffc93c; box-shadow: 0 4px 0 #e9c55b, 0 0 0 4px rgba(255,201,60,.3); }
+
+/* หน้าพิมพ์คำ (สะกดคำแบบพิมพ์): ล็อกหน้าจอห้ามเลื่อน · แป้นพิมพ์เปิด = ย่อให้พอดีพื้นที่เหนือแป้น */
+html.type-lock, body.type-lock { overflow: hidden; overscroll-behavior: none; height: 100%; }
+body.type-lock .mascot-wrap { display: none; }
+body.type-lock main { padding-bottom: 16px; }
+body.kb-open main { padding-top: 6px; }
+body.kb-open .hud { display: none; }
+body.kb-open .stagebar { margin-bottom: 6px; padding: 4px 10px; }
+body.kb-open .card { padding: 8px 12px; margin-bottom: 6px; }
+body.kb-open .card > p.muted { display: none; }
+body.kb-open .big-pic { width: 64px; height: 64px; margin: 0 auto 2px; }
+body.kb-open .big-th { font-size: 1.05rem; }
+body.kb-open .play-row { margin: 2px 0; }
+body.kb-open .feedback { margin: 4px 0 0; min-height: 0; }
+body.kb-open .actions { margin-top: 4px; }

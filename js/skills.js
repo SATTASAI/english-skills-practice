@@ -272,11 +272,12 @@
         slots.forEach((s, k) => s.onclick = () => { if (!done && k < filled.length) { filled.splice(k); draw(); } });
         A.byId("clear").onclick = () => { if (!done) clear(); };
       } else {
-        const inp = A.byId("inp"); inp.focus();
+        A.typeLock(true); // หน้าพิมพ์คำ: ห้ามเลื่อนหน้าจอขึ้นลง
+        const inp = A.byId("inp"); inp.focus({ preventScroll: true });
         const check = () => {
           if (done) return;
           const v = inp.value.trim().toLowerCase(); if (!v) return;
-          if (v === word) finish(true); else wrongTry(() => { inp.value = ""; inp.focus(); });
+          if (v === word) finish(true); else wrongTry(() => { inp.value = ""; inp.focus({ preventScroll: true }); });
         };
         A.byId("check").onclick = check;
         inp.onkeydown = e => { if (e.key === "Enter") check(); };
@@ -285,7 +286,7 @@
           const cur = inp.value.toLowerCase(); let k = 0;
           while (k < cur.length && cur[k] === word[k]) k++;
           inp.value = word.slice(0, Math.min(k + 1, word.length));
-          wrong = Math.max(wrong, 0.5); inp.focus();
+          wrong = Math.max(wrong, 0.5); inp.focus({ preventScroll: true });
         };
       }
     };
