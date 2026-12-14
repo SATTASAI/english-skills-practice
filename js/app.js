@@ -459,6 +459,7 @@
     const mult = { easy: 1.35, medium: 1.1, hard: 0.9 }[s.diff] * s.T.time; // ยากมาก/ยากที่สุด เวลาน้อยลง
     return Math.round((n * s.sk.per + (s.sk.g === "read" ? 60 : 0)) * mult / 5) * 5;
   };
+  const untimed = s => s.sk.g === "speak"; // ด่านพูดไม่จับเวลา (ไมค์เปิดช้า เด็กต้องค่อย ๆ พูด)
   function stageIntro(i) {
     const s = stageInfo(i), st = starsAt(i);
     A.header(`ด่าน ${i + 1}`);
@@ -471,7 +472,7 @@
         <p class="muted">ทักษะ${s.sk.skill} · ${s.sk.g === "read" ? "เรื่อง " + esc(s.passage.title) : ["sentence"].includes(s.sk.m) || s.sk.g === "order" ? "ประโยค" : "หมวด" + s.topic.name}</p>
         <div class="rules">
           <div><span class="hearts">${"❤️".repeat(s.T.hearts)}</span><small>ตอบผิดเสียหัวใจ หมดแล้วต้องเริ่มใหม่</small></div>
-          <div><b>⏱️ ${limitOf(s)} วิ</b><small>ทำให้ทันเวลา เหลือเวลามากได้ดาวเพิ่ม</small></div>
+          ${untimed(s) ? `<div><b>⏱️ ไม่จับเวลา</b><small>ค่อย ๆ ฟังแล้วพูดให้ชัด</small></div>` : `<div><b>⏱️ ${limitOf(s)} วิ</b><small>ทำให้ทันเวลา เหลือเวลามากได้ดาวเพิ่ม</small></div>`}
           <div><b>${s.mini.icon} ${s.mini.name}</b><small>มินิเกมโบนัสโผล่กลางด่าน</small></div>
           <div><b>⚠️ อีเวนต์ลับ</b><small>พายุ · กล่องสมบัติ · ไฟลุก อาจเกิดขึ้นได้ทุกเมื่อ!</small></div>
         </div>
@@ -495,10 +496,10 @@
     if (!S || S.inMini) return "";
     const h = "❤️".repeat(Math.max(S.hearts, 0)) + '<span class="lost">❤️</span>'.repeat(Math.max(0, S.maxHearts - S.hearts));
     const pct = Math.max(0, S.left / S.limit * 100);
-    return `<div class="stagebar ${S.left <= 15 ? "danger" : ""}">
+    return `<div class="stagebar ${!S.noTime && S.left <= 15 ? "danger" : ""}">
       <span class="hearts" id="sHearts">${h}</span>
-      <div class="tbar"><div id="sTbar" style="width:${pct}%"></div></div>
-      <span class="tnum" id="sTime">${S.left}</span>
+      ${S.noTime ? `<div class="tbar" style="visibility:hidden"></div>` : `<div class="tbar"><div id="sTbar" style="width:${pct}%"></div></div>
+      <span class="tnum" id="sTime">${S.left}</span>`}
       <span class="sev" id="sEv">${evBadge()}</span>
     </div>`;
   };
@@ -508,20 +509,22 @@
     const el = document.querySelector(".stagebar"); if (!el) return;
     const h = "❤️".repeat(Math.max(S.hearts, 0)) + '<span class="lost">❤️</span>'.repeat(Math.max(0, S.maxHearts - S.hearts));
     const hs = el.querySelector("#sHearts"); if (hs.dataset.v !== h) { hs.innerHTML = h; hs.dataset.v = h; }
-    el.querySelector("#sTime").textContent = S.left;
-    el.querySelector("#sTbar").style.width = Math.max(0, S.left / S.limit * 100) + "%";
+    if (!S.noTime) {
+      el.querySelector("#sTime").textContent = S.left;
+      el.querySelector("#sTbar").style.width = Math.max(0, S.left / S.limit * 100) + "%";
+    }
     el.querySelector("#sEv").textContent = evBadge();
-    el.classList.toggle("danger", S.left <= 15);
+    el.classList.toggle("danger", !S.noTime && S.left <= 15);
   }
 
   function startStage(i) {
     endStage();
     const s = stageInfo(i), limit = limitOf(s);
     S = { i, s, hearts: s.T.hearts, maxHearts: s.T.hearts, startHearts: s.T.hearts, limit, left: limit, paused: false, over: false, plan: null, miniDone: false,
-      storm: null, chest: false, fire: null, xpMult: 1, correct: 0, wrong: 0, evLog: [] };
+      storm: null, chest: false, fire: null, xpMult: 1, correct: 0, wrong: 0, evLog: [], noTime: untimed(s) };
     A.stageBar = barHTML;
     S.tick = setInterval(() => {
-      if (!S || S.paused || S.over) return;
+      if (!S || S.paused || S.over || S.noTime) return;
       S.left--;
       if (S.storm) { S.storm.left--; if (S.storm.left <= 0) { S.storm = null; loseHeart("พายุพัดแรง! เสียหัวใจ 1 ดวง"); } }
       if (S.left <= 10 && S.left > 0) A.sfx("flip");
@@ -550,7 +553,7 @@
       S.plan = {};
       const mid = Math.max(1, Math.floor(n / 2));
       S.plan[mid] = "mini";
-      const kinds = A.shuffle(["storm", "chest", "fire"]);
+      const kinds = A.shuffle(S.noTime ? ["chest", "fire"] : ["storm", "chest", "fire"]); // พายุจับเวลา ไม่ใช้ในด่านไม่จับเวลา
       const slots = A.shuffle([...Array(n - 1).keys()].map(k => k + 1).filter(k => k !== mid));
       const count = S.s.T.events;
       slots.slice(0, count).forEach((k, j) => S.plan[k] = kinds[j]);
@@ -599,7 +602,7 @@
     if (S.chest) {
       S.chest = false;
       if (ok) {
-        const r = A.pick([["heart", "❤️ +1 หัวใจ"], ["time", "⏱️ +20 วินาที"], ["xp", "✨ XP ×2 ทั้งด่าน"]], 1)[0];
+        const r = A.pick([["heart", "❤️ +1 หัวใจ"], ...(S.noTime ? [] : [["time", "⏱️ +20 วินาที"]]), ["xp", "✨ XP ×2 ทั้งด่าน"]], 1)[0];
         if (r[0] === "heart") { S.hearts++; S.maxHearts = Math.max(S.maxHearts, S.hearts); }
         if (r[0] === "time") S.left += 20;
         if (r[0] === "xp") S.xpMult = 2;
@@ -607,7 +610,7 @@
       } else A.toast("🎁 กล่องสมบัติหายไปแล้ว…");
     }
     if (S.fire) {
-      if (ok && ++S.fire.got >= 3) { S.fire = null; S.xpMult = 2; S.left += 10; A.toast("🔥 ไฟลุกโชน! XP ×2 · เวลา +10 วิ"); A.sfx("win"); }
+      if (ok && ++S.fire.got >= 3) { S.fire = null; S.xpMult = 2; S.left += 10; A.toast(S.noTime ? "🔥 ไฟลุกโชน! XP ×2" : "🔥 ไฟลุกโชน! XP ×2 · เวลา +10 วิ"); A.sfx("win"); }
       else if (!ok) { S.fire = null; A.toast("🔥 ไฟมอดแล้ว"); }
     }
     if (!ok) loseHeart();
@@ -642,6 +645,7 @@
         let reward = "";
         if (pct >= 0.5) {
           if (S.hearts < S.maxHearts) { S.hearts++; reward = "❤️ ได้หัวใจคืน 1 ดวง"; }
+          else if (S.noTime) { S.xpBonus = (S.xpBonus || 0) + 15; reward = "✨ XP โบนัสพิเศษ +15"; }
           else { S.left += 20; reward = "⏱️ เวลา +20 วินาที"; }
           S.xpBonus = (S.xpBonus || 0) + 15;
         }
@@ -681,7 +685,7 @@
   function finishStage(score, total) {
     const st = S; st.over = true; clearInterval(st.tick);
     A.stageBar = null; S = null;
-    const lostH = st.startHearts - Math.min(st.startHearts, st.hearts), timeRatio = st.left / st.limit;
+    const lostH = st.startHearts - Math.min(st.startHearts, st.hearts), timeRatio = st.noTime ? 1 : st.left / st.limit;
     const stars = 1 + (lostH <= 1 ? 1 : 0) + (timeRatio >= 0.3 ? 1 : 0);
     const res = A.record({ kind: st.s.sk.g, diff: st.s.diff, score, total, stageKey: sKey(st.i), stars, xpMult: st.xpMult,
       key: `${A.me().level}:${st.s.diff}:${st.s.sk.g}:${st.s.sk.m || ""}` });

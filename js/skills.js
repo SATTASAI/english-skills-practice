@@ -57,7 +57,8 @@
     const pool = mode === "sentence" ? ctx.sentences : ctx.words;
     const qs = pick(pool, Math.min(6, pool.length));
     qs.forEach(q => ctx.used && ctx.used.add(q.en));
-    const th = { easy: [35, 55, 75], medium: [45, 65, 82], hard: [55, 75, 90] }[ctx.diff];
+    // เกณฑ์ดาว (% ความใกล้เคียง) แบบผ่อนปรน ใช้เท่ากันทุกระดับ · 1 ดาวขึ้นไป = ผ่าน
+    const th = [25, 40, 60];
     const starsOf = pct => pct >= th[2] ? 3 : pct >= th[1] ? 2 : pct >= th[0] ? 1 : 0;
     const [gate, ans] = hooks(ctx);
     let i = 0, score = 0;
@@ -111,7 +112,8 @@
         if (rec) { try { rec.stop(); } catch {} return; }
         A.hush(); // หยุดเสียงตัวอย่างก่อน ไม่ให้ไมค์ได้ยินเสียงเครื่อง
         tries++;
-        mic.classList.add("rec"); mic.textContent = "⏺ กำลังฟัง… พูดได้เลย";
+        // ไมค์บน iPhone ใช้เวลาเปิดสักครู่ · บอกให้พูดเมื่อไมค์รับเสียงได้จริงเท่านั้น
+        mic.classList.add("rec", "wait"); mic.textContent = "⏳ กำลังเปิดไมค์…";
         A.byId("heard").textContent = "";
         const words = item.en.split(" ").length;
         rec = A.listenOnce(alts => {
@@ -127,10 +129,12 @@
           // ปัญหาจากเครื่อง (ไม่อนุญาตไมค์/ไม่มีเน็ต/ไม่ได้ยินเสียงเลย) ไม่นับเป็นการตอบผิด
           if (!gotResult && err && err !== "aborted") techFail = true;
           if (!gotResult && !err) techFail = true;
-          const m = A.byId("mic"); if (m) { m.classList.remove("rec"); m.textContent = "🎤 พูดอีกครั้ง"; }
+          const m = A.byId("mic"); if (m) { m.classList.remove("rec", "wait"); m.textContent = "🎤 พูดอีกครั้ง"; }
           // ไม่ได้ยินอะไรเลย: แสดงลำดับเหตุการณ์ของระบบจับเสียงไว้ตรวจหาสาเหตุ (ถ่ายภาพหน้าจอส่งมาได้)
           if (!gotResult) { const d = A.byId("dbg"); if (d) d.textContent = `ข้อ ${i + 1} ครั้ง ${tries} · ${(A.srLog || []).join(" ")} · tts:${(A.ttsLog || []).slice(-3).join(",")}`; }
-        }, { maxMs: words > 1 ? 9000 : 5000, onInterim: t => { const h = A.byId("heard"); if (h) h.textContent = `กำลังได้ยิน: "${t}"`; } });
+        }, { maxMs: words > 1 ? 9000 : 5000,
+          onReady: () => { const m = A.byId("mic"); if (m && rec) { m.classList.remove("wait"); m.textContent = "⏺ กำลังฟัง… พูดได้เลย"; } },
+          onInterim: t => { const h = A.byId("heard"); if (h) h.textContent = `กำลังได้ยิน: "${t}"`; } });
       };
       A.$app.querySelectorAll("[data-self]").forEach(b => b.onclick = () => {
         best = +b.dataset.self; A.byId("stars").innerHTML = A.starStr(best);
