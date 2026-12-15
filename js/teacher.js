@@ -15,7 +15,17 @@
   const SK = [["listen", "ฟัง", "#1c9ad6"], ["speak", "พูด", "#e8663d"], ["read", "อ่าน", "#1f9e74"], ["write", "เขียน", "#7b5cd6"]];
   const GAME = { listen: "ฟังคำศัพท์/ประโยค", speak: "พูด", read: "อ่านเรื่อง", spell: "สะกดคำ", order: "เรียงประโยค", memory: "จับคู่บัตร",
     balloon: "เป่าลูกโป่ง", falling: "คำหล่นจากฟ้า", quiz: "ตอบไวจับเวลา", wordsearch: "หาคำศัพท์",
-    hpick: "หลักภาษา: ฟังแล้วเลือก", hfill: "หลักภาษา: เติมส่วนที่หายไป", hsort: "หลักภาษา: จัดกลุ่มลงตะกร้า", hblend: "หลักภาษา: แจกลูกประสมคำ" };
+    hpick: "หลักภาษา: ฟังแล้วเลือก", hfill: "หลักภาษา: เติมส่วนที่หายไป", hsort: "หลักภาษา: จัดกลุ่มลงตะกร้า", hblend: "หลักภาษา: แจกลูกประสมคำ",
+    trace: "เขียนตามรอย", wheel: "วงล้อแจกลูก", tonetrain: "รถไฟผันวรรณยุกต์", dictation: "เขียนตามคำบอก", karaoke: "อ่านออกเสียง",
+    rhyme: "คำคล้องจอง", dictorder: "เรียงตามพจนานุกรม", conj: "คำเชื่อม", idiom: "สำนวน สุภาษิต", royal: "คำราชาศัพท์", numerals: "ตัวเลขไทย" };
+  // ผลอ่านออกเสียง (note เป็น JSON): คำที่อ่านถูก คำต่อนาที และไฟล์เสียงให้ครูฟัง
+  const readNote = (e, pid) => {
+    if (!e.note || e.note[0] !== "{") return "";
+    let n; try { n = JSON.parse(e.note); } catch { return ""; }
+    const src = `${base(subj)}/api/teacher/audio?player=${encodeURIComponent(pid)}&eid=${encodeURIComponent(e.eid || "")}&t=${encodeURIComponent(token)}`;
+    return `<small>🎤 ${esc(n.title || "")} · อ่านถูก ${n.ok}/${n.words} คำ · <b>${n.wpm} คำต่อนาที</b></small>`
+      + (n.audio && e.eid ? `<audio controls preload="none" src="${src}"></audio>` : "");
+  };
   const DIFF = { easy: "ง่าย", medium: "กลาง", hard: "ยาก" };
   let token = sessionStorage.getItem("bpd-teacher") || "";
 
@@ -175,7 +185,7 @@
           ${list.map(e => `<div class="tl-item ${e.kind === "stage" ? (e.passed ? "pass" : "fail") : ""}">
             <span class="tl-time">${thTime(e.at)}</span><span class="tl-ico">${icon(e)}</span>
             <span class="tl-text">${esc(evText(e))}
-              <small>${e.kind === "stage" ? (e.passed ? `ผ่าน ${"★".repeat(e.stars)}${"☆".repeat(3 - e.stars)}` : `ไม่ผ่าน${e.note === "time" ? " · หมดเวลา" : e.note === "hearts" ? " · หัวใจหมด" : ""}`) + " · " : ""}ทำได้ ${e.pct}%${e.total ? ` (${e.score}/${e.total})` : ""}</small></span>
+              <small>${e.kind === "stage" ? (e.passed ? `ผ่าน ${"★".repeat(e.stars)}${"☆".repeat(3 - e.stars)}` : `ไม่ผ่าน${e.note === "time" ? " · หมดเวลา" : e.note === "hearts" ? " · หัวใจหมด" : ""}`) + " · " : ""}ทำได้ ${e.pct}%${e.total ? ` (${e.score}/${e.total})` : ""}</small>${readNote(e, p.id)}</span>
           </div>`).join("")}`).join("") : `<p class="muted">ยังไม่มีประวัติการเล่น</p>`}
       </div>`;
     $("back").onclick = () => classView(cls.code);

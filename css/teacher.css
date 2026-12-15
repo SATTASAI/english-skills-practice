@@ -40,3 +40,4 @@ body.teacher #logout { font-size: .9rem; }
 .tl-text small { display: block; color: var(--muted); }
 .teacher-link { color: var(--muted); font-size: .9rem; }
 .code-input { text-transform: uppercase; letter-spacing: 2px; }
+.tl-text audio { display: block; width: 100%; max-width: 320px; margin-top: 4px; height: 36px; }
