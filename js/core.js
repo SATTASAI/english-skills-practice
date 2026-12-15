@@ -49,7 +49,7 @@
   const plural = w => /^(teeth|feet|people|children|mice)$/.test(w) || (/s$/.test(w) && !SING_S.test(w.split(" ").pop()));
   const an = w => /^(uni|use|eu|one|ukulele)/.test(w) ? "a" : /^(hour|honest)/.test(w) || /^[aeiou]/.test(w) ? "an" : "a";
   function makeSentence(tpl, w) {
-    if (/^(police|game)$/.test(w.en)) return null;
+    if (/^(police|game|Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune)$/.test(w.en)) return null; // ชื่อเฉพาะ ใช้ the/a ไม่ได้
     let [en, th] = tpl; const x = w.en, pl = plural(x.toLowerCase());
     if (pl) en = en.replace("This is a X", "These are X").replace("I can see a X", "I can see X").replace("This X is", "These X are")
       .replace("This is my X", "These are my X").replace("Where is the X", "Where are the X").replace("I have a X", "I have X");
