@@ -1,19 +1,28 @@
-// หน้าครู: ห้องเรียน · ภาพรวมรายห้อง · คะแนน 4 ทักษะ · ไทม์ไลน์รายคน · ส่งออก CSV
+// หน้าครู (ไฟล์เดียวกันทั้ง english-skills-practice และ thai-skills-practice — แก้แล้วคัดลอกไปอีก repo ด้วย)
+// ห้องเรียน · ภาพรวมรายห้อง · คะแนน 4 ทักษะ · ไทม์ไลน์รายคน · ส่งออก CSV · แท็บวิชาอังกฤษ/ไทย
+// รหัสห้องใช้ร่วมกันสองวิชา: สร้าง/ปิดห้องที่ API ของ english เสมอ · โทเคนครูใช้ได้ทั้งสองระบบ (รหัสผ่านครูเดียวกัน)
 (() => {
   "use strict";
-  const API = /banpadengschool\.ac\.th$/.test(location.hostname) || location.hostname === "localhost" ? "" : "https://english.banpadengschool.ac.th";
+  const ORIGIN = { en: "https://english.banpadengschool.ac.th", th: "https://thai.banpadengschool.ac.th" };
+  const SUBJ = { en: "🇬🇧 ภาษาอังกฤษ", th: "🇹🇭 ภาษาไทย" };
+  const HERE = /^thai\./.test(location.hostname) || /thai-skills/.test(location.pathname) ? "th" : "en";
+  const local = /banpadengschool\.ac\.th$/.test(location.hostname) || location.hostname === "localhost";
+  const base = s => (s === HERE && local ? "" : ORIGIN[s]);
+  let subj = sessionStorage.getItem("bpd-subj") || HERE;
   const $ = id => document.getElementById(id), app = $("app");
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const LV = { p13: "ป.1–3", p46: "ป.4–6" };
   const SK = [["listen", "ฟัง", "#1c9ad6"], ["speak", "พูด", "#e8663d"], ["read", "อ่าน", "#1f9e74"], ["write", "เขียน", "#7b5cd6"]];
   const GAME = { listen: "ฟังคำศัพท์/ประโยค", speak: "พูด", read: "อ่านเรื่อง", spell: "สะกดคำ", order: "เรียงประโยค", memory: "จับคู่บัตร",
-    balloon: "เป่าลูกโป่ง", falling: "คำหล่นจากฟ้า", quiz: "ตอบไวจับเวลา", wordsearch: "หาคำศัพท์" };
+    balloon: "เป่าลูกโป่ง", falling: "คำหล่นจากฟ้า", quiz: "ตอบไวจับเวลา", wordsearch: "หาคำศัพท์",
+    hpick: "หลักภาษา: ฟังแล้วเลือก", hfill: "หลักภาษา: เติมส่วนที่หายไป", hsort: "หลักภาษา: จัดกลุ่มลงตะกร้า", hblend: "หลักภาษา: แจกลูกประสมคำ" };
   const DIFF = { easy: "ง่าย", medium: "กลาง", hard: "ยาก" };
-  let token = sessionStorage.getItem("esp-teacher") || "";
+  let token = sessionStorage.getItem("bpd-teacher") || "";
 
   const toast = m => { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2500); };
-  async function api(path, body) {
-    const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) });
+  // s = วิชาที่จะเรียก (ค่าเริ่มต้นคือแท็บที่เปิดอยู่)
+  async function api(path, body, s = subj) {
+    const r = await fetch(base(s) + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     if (r.status === 401 && path !== "/api/teacher/login") { logout(); throw new Error(d.error); }
     if (!r.ok) throw new Error(d.error || "เชื่อมต่อไม่สำเร็จ");
@@ -31,19 +40,19 @@
   const bar = (v, color) => v == null ? `<span class="na">–</span>` : `<span class="sbar"><i style="width:${v}%;background:${color}"></i><b>${v}</b></span>`;
   const loading = () => { app.innerHTML = `<div class="card center muted">กำลังโหลด…</div>`; };
 
-  function logout() { token = ""; sessionStorage.removeItem("esp-teacher"); $("logout").hidden = true; login(); }
+  function logout() { token = ""; sessionStorage.removeItem("bpd-teacher"); $("logout").hidden = true; login(); }
   $("logout").onclick = logout;
 
   function login() {
     app.innerHTML = `
       <div class="card login-card">
         <h2>เข้าสู่ระบบครู</h2>
-        <p class="muted small">ใช้รหัสผ่านครูของระบบ English Adventure</p>
+        <p class="muted small">รหัสผ่านครูเดียวกันทั้งวิชาภาษาอังกฤษและภาษาไทย</p>
         <input class="type-input left" id="pw" type="password" autocomplete="current-password" placeholder="รหัสผ่านครู">
         <div class="actions"><button class="btn big" id="go">เข้าสู่ระบบ</button></div>
       </div>`;
     const go = async () => {
-      try { const d = await api("/api/teacher/login", { password: $("pw").value }); token = d.token; sessionStorage.setItem("esp-teacher", token); classes(); }
+      try { const d = await api("/api/teacher/login", { password: $("pw").value }, HERE); token = d.token; sessionStorage.setItem("bpd-teacher", token); classes(); }
       catch (e) { toast(e.message || "เข้าสู่ระบบไม่สำเร็จ"); }
     };
     $("go").onclick = go; $("pw").onkeydown = e => { if (e.key === "Enter") go(); }; $("pw").focus();
@@ -51,8 +60,8 @@
 
   async function classes() {
     $("logout").hidden = false; $("title").textContent = "ห้องเรียนของฉัน"; loading();
-    let d; try { d = await api("/api/teacher/classes"); } catch (e) { return toast(e.message); }
-    app.innerHTML = `
+    let d; try { d = await api("/api/teacher/classes"); } catch (e) { app.innerHTML = tabs() + `<div class="card center muted">โหลดข้อมูลวิชานี้ไม่ได้: ${esc(e.message)}</div>`; bindTabs(); return toast(e.message); }
+    app.innerHTML = tabs() + `
       <div class="card">
         <h2>สร้างห้องเรียนใหม่</h2>
         <div class="row-form">
@@ -60,7 +69,7 @@
           <select id="clevel" class="type-input left"><option value="p13">ป.1–3</option><option value="p46">ป.4–6</option></select>
           <button class="btn" id="create">สร้าง</button>
         </div>
-        <p class="muted small">ระบบจะสร้างรหัสห้อง 6 ตัว ให้นักเรียนใส่ตอนสร้างผู้เล่นในเกม (หรือเมนู ☰ → ห้องเรียน)</p>
+        <p class="muted small">ระบบจะสร้างรหัสห้อง 6 ตัว ใช้รหัสเดียวกันทั้งเกมภาษาอังกฤษและภาษาไทย ให้นักเรียนใส่ตอนสร้างผู้เล่นในเกม (หรือเมนู ☰ → ห้องเรียน)</p>
       </div>
       <div class="class-grid">
         ${d.classes.length ? d.classes.map(c => `
@@ -72,10 +81,16 @@
       </div>`;
     $("create").onclick = async () => {
       const name = $("cname").value.trim(); if (!name) return toast("ใส่ชื่อห้องก่อน");
-      try { const r = await api("/api/teacher/classes", { name, level: $("clevel").value }); toast(`สร้างห้องแล้ว รหัส ${r.class.code}`); classes(); }
+      try { const r = await api("/api/teacher/classes", { name, level: $("clevel").value }, "en"); toast(`สร้างห้องแล้ว รหัส ${r.class.code}`); classes(); }
       catch (e) { toast(e.message); }
     };
     app.querySelectorAll("[data-code]").forEach(b => b.onclick = () => classView(b.dataset.code));
+    bindTabs();
+  }
+  // แท็บวิชา: ห้องเรียนชุดเดียวกัน แต่ผลการเล่นแยกตามวิชา
+  const tabs = () => `<div class="table-tools subj-tabs">${Object.entries(SUBJ).map(([k, n]) => `<button class="chip ${subj === k ? "on" : ""}" data-subj="${k}">${n}</button>`).join("")}</div>`;
+  function bindTabs(after = classes) {
+    app.querySelectorAll("[data-subj]").forEach(b => b.onclick = () => { subj = b.dataset.subj; sessionStorage.setItem("bpd-subj", subj); after(); });
   }
 
   let sortBy = "name";
@@ -87,11 +102,12 @@
     const avg = k => { const v = ps.map(p => p.skills[k]?.avg).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
     const sorters = { name: (a, b) => a.name.localeCompare(b.name, "th"), stage: (a, b) => b.stage_max - a.stage_max || b.stars - a.stars, recent: (a, b) => (b.last_seen || "").localeCompare(a.last_seen || "") };
     ps.sort(sorters[sortBy]);
-    const exp = t => `${API}/api/teacher/export?code=${encodeURIComponent(c.code)}${t ? "&type=" + t : ""}&t=${encodeURIComponent(token)}`;
+    const exp = t => `${base(subj)}/api/teacher/export?code=${encodeURIComponent(c.code)}${t ? "&type=" + t : ""}&t=${encodeURIComponent(token)}`;
     app.innerHTML = `
       <div class="crumb"><button class="linkbtn" id="back">← ห้องเรียนทั้งหมด</button></div>
+      ${tabs()}
       <div class="card class-head">
-        <div><h2>${esc(c.name)}</h2><p class="muted small">${LV[c.level]} · รหัสห้อง <b class="code-tag">${esc(c.code)}</b> · นักเรียน ${ps.length} คน</p></div>
+        <div><h2>${esc(c.name)}</h2><p class="muted small">${SUBJ[subj]} · ${LV[c.level]} · รหัสห้อง <b class="code-tag">${esc(c.code)}</b> · นักเรียน ${ps.length} คน</p></div>
         <div class="head-actions">
           <a class="btn alt small" href="${exp("")}">⬇ CSV สรุปรายคน</a>
           <a class="btn alt small" href="${exp("events")}">⬇ CSV ประวัติการเล่น</a>
@@ -119,10 +135,11 @@
       </div>`;
     $("back").onclick = classes;
     $("archive").onclick = async () => {
-      if (!confirm(`ปิดห้อง ${c.name}? นักเรียนจะส่งข้อมูลเข้าห้องนี้ไม่ได้อีก (ข้อมูลเดิมยังอยู่)`)) return;
-      try { await api("/api/teacher/classes/archive", { code: c.code }); toast("ปิดห้องแล้ว"); classes(); } catch (e) { toast(e.message); }
+      if (!confirm(`ปิดห้อง ${c.name}? นักเรียนจะส่งข้อมูลเข้าห้องนี้ไม่ได้อีกทั้งสองวิชา (ข้อมูลเดิมยังอยู่)`)) return;
+      try { await api("/api/teacher/classes/archive", { code: c.code }, "en"); toast("ปิดห้องแล้ว (ทั้งสองวิชา)"); classes(); } catch (e) { toast(e.message); }
     };
     app.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { sortBy = b.dataset.sort; classView(code); });
+    bindTabs(() => classView(code));
     app.querySelectorAll("tr[data-id]").forEach(r => r.onclick = () => playerView(r.dataset.id, c));
   }
 
