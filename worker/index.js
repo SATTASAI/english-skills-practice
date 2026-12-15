@@ -1,5 +1,5 @@
 // API บันทึกความก้าวหน้าผู้เล่น + หน้าครู · ตารางใน D1 กลางขึ้นต้นด้วย esp_ เท่านั้น
-const ORIGINS = ["https://sattasai.github.io", "https://english.banpadengschool.ac.th", "http://localhost:8787", "http://127.0.0.1:8787"];
+const ORIGINS = ["https://sattasai.github.io", "https://english.banpadengschool.ac.th", "https://thai.banpadengschool.ac.th", "http://localhost:8787", "http://127.0.0.1:8787"];
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const LEVELS = ["p13", "p46"];
 const SKILLS = ["listen", "speak", "read", "write", "game"];
