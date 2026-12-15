@@ -252,15 +252,34 @@
   A.stopSfx = () => { playing.forEach(a => { try { a.pause(); } catch {} }); playing.clear(); };
 
   // ---------- อ่านออกเสียง (TTS) ----------
+  // ใช้เสียงในเครื่องก่อน · ถ้าเครื่องพูดไม่ได้ (ไม่มี speechSynthesis / ไม่มีเสียงภาษาอังกฤษ / สั่งแล้วไม่เริ่มพูด เช่น Android บางรุ่น
+  // หรือเบราว์เซอร์ในแอป LINE, Facebook) สลับไปเล่นเสียงจากเซิร์ฟเวอร์ (/api/tts) และจำไว้ในเครื่อง
   const tts = window.speechSynthesis;
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  let voice = null, unlocked = false, speakId = 0;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const TTS_KEY = "esp-tts-mode";
+  let voice = null, enVoices = 0, unlocked = false, speakId = 0, cur = null;
+  let serverMode = (() => { try { return localStorage.getItem(TTS_KEY) === "server"; } catch { return false; } })();
   A.lastUtter = null;
   A.ttsLog = [];
+  A.ttsReason = serverMode ? "เคยพบว่าเครื่องนี้พูดเองไม่ได้" : "";
+  const useServer = () => !tts || serverMode;
+  A.ttsMode = () => useServer() ? "server" : "device";
+  A.enVoiceCount = () => enVoices;
+  function toServer(reason) {
+    if (serverMode) return;
+    serverMode = true; A.ttsReason = reason; A.ttsLog.push("server:" + reason);
+    try { localStorage.setItem(TTS_KEY, "server"); } catch {}
+  }
+  A.resetTts = () => { serverMode = false; A.ttsReason = ""; try { localStorage.removeItem(TTS_KEY); } catch {} };
   function pickVoice() {
     if (!tts) return;
-    const vs = tts.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
-    voice = vs.find(v => /samantha|google us|aria|jenny/i.test(v.name)) || (isIOS ? null : vs[0]) || null;
+    const all = tts.getVoices();
+    const en = all.filter(v => /^en([-_]|$)/i.test(v.lang)), us = en.filter(v => /^en[-_]US/i.test(v.lang));
+    enVoices = en.length;
+    voice = us.find(v => /samantha|google us|aria|jenny/i.test(v.name)) || (isIOS ? null : (us.find(v => v.localService) || us[0] || en[0])) || null;
+    // มีรายชื่อเสียงแล้วแต่ไม่มีภาษาอังกฤษเลย = พูดอังกฤษไม่ได้
+    if (all.length && !en.length && !isIOS) toServer("ไม่มีเสียงภาษาอังกฤษในเครื่อง");
   }
   if (tts) {
     pickVoice();
@@ -274,34 +293,67 @@
   document.addEventListener("touchend", unlock, true);
   document.addEventListener("click", unlock, true);
 
+  const stopAudio = () => { if (cur) { try { cur.pause(); cur.removeAttribute("src"); cur.load(); } catch {} cur = null; } };
+  const cleanText = t => String(t || "").replace(/[^A-Za-z0-9 .,!?'’:;"-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
+  function speakServer(text, slow, onState, done) {
+    stopAudio();
+    const t = cleanText(text);
+    if (!t) { done(); return; }
+    if (navigator.onLine === false) { A.toast("ต่ออินเทอร์เน็ตเพื่อฟังเสียง"); onState?.("ออฟไลน์ (ต้องใช้เสียงจากเซิร์ฟเวอร์)"); done(); return; }
+    const a = new Audio((A.API || "") + "/api/tts?t=" + encodeURIComponent(t)); cur = a;
+    a.defaultPlaybackRate = a.playbackRate = slow ? 0.65 : 0.9;
+    a.preservesPitch = true;
+    onState?.("กำลังโหลดเสียงจากเซิร์ฟเวอร์…");
+    a.onplaying = () => onState?.("เริ่มพูดแล้ว ✅ (เสียงจากเซิร์ฟเวอร์)");
+    a.onended = () => { if (cur === a) cur = null; setTimeout(done, 150); };
+    a.onerror = () => { if (cur !== a) return; cur = null; A.ttsLog.push("server-error"); onState?.("โหลดเสียงไม่ได้"); done(); };
+    a.play().catch(e => { if (cur !== a) return; A.ttsLog.push("play:" + (e && e.name)); onState?.("เล่นเสียงไม่ได้: " + ((e && e.name) || "")); done(); });
+  }
+
   // onDone: เรียกเมื่อพูดจบ (หรือพูดไม่ได้/ค้าง) — ใช้ล็อกปุ่มไมค์ระหว่างเครื่องพูด
   A.speak = (text, slow, onState, onDone) => {
     let fin = false; const id = ++speakId;
     const done = () => { if (fin || id !== speakId) return; fin = true; onDone?.(); };
-    if (!tts) { A.toast("เครื่องนี้ไม่รองรับการอ่านออกเสียง"); onState?.("ไม่รองรับ speechSynthesis"); fin = true; onDone?.(); return; }
+    const server = useServer();
+    if (onDone) setTimeout(done, (server ? 6000 : 2500) + text.length * 90 * (slow ? 1.7 : 1)); // กันค้าง ถ้าเครื่องไม่แจ้งว่าพูดจบ
+    if (server) { try { tts && tts.cancel(); } catch {} speakServer(text, slow, onState, done); return; }
+    stopAudio();
+    let started = false;
     const make = () => {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "en-US"; if (voice) u.voice = voice;
+      u.lang = "en-US"; if (voice) { u.voice = voice; u.lang = voice.lang.replace("_", "-"); }
       u.rate = slow ? 0.55 : 0.85; u.volume = 1;
       u.onstart = () => { started = true; onState?.("เริ่มพูดแล้ว ✅"); };
-      u.onerror = e => { onState?.("ผิดพลาด: " + (e.error || "unknown")); A.ttsLog.push(e.error); if (e.error !== "interrupted" && e.error !== "canceled") setTimeout(done, 200); };
+      u.onerror = e => {
+        onState?.("ผิดพลาด: " + (e.error || "unknown")); A.ttsLog.push(e.error);
+        if (e.error === "interrupted" || e.error === "canceled" || id !== speakId) return;
+        // เครื่องไม่มีเสียง/เสียงยังไม่ได้ติดตั้ง → ใช้เสียงจากเซิร์ฟเวอร์
+        if (!started && !isIOS && /synthesis-unavailable|language-unavailable|voice-unavailable|synthesis-failed|audio-hardware/.test(e.error || "")) {
+          toServer("ระบบอ่านในเครื่องใช้ไม่ได้ (" + e.error + ")"); speakServer(text, slow, onState, done); return;
+        }
+        setTimeout(done, 200);
+      };
       u.onend = () => setTimeout(done, 150);
       A.lastUtter = u; // กัน Safari เก็บกวาดทิ้งก่อนพูดจบ
       return u;
     };
-    let started = false;
-    if (onDone) setTimeout(done, 2500 + text.length * 90 * (slow ? 1.7 : 1)); // กันค้าง ถ้าเครื่องไม่แจ้งว่าพูดจบ
-    if (tts.speaking || tts.pending) tts.cancel();
+    const busy = tts.speaking || tts.pending;
+    if (busy) tts.cancel();
     if (tts.paused) tts.resume();
-    tts.speak(make());
-    // ถ้า 1.5 วิแล้วยังไม่เริ่มพูด ลองใหม่อีกครั้ง
+    // Chrome บน Android ทิ้งคำที่สั่งพูดทันทีหลัง cancel() → เว้นจังหวะสั้น ๆ
+    if (busy && isAndroid) setTimeout(() => { if (id === speakId) tts.speak(make()); }, 80); else tts.speak(make());
+    // ถ้า 1.5 วิแล้วยังไม่เริ่มพูด ลองใหม่อีกครั้ง · ยังไม่ได้อีก (ไม่ใช่ iPhone) สลับไปเสียงจากเซิร์ฟเวอร์
     setTimeout(() => {
       if (started || id !== speakId) return;
       tts.cancel(); tts.speak(make());
-      setTimeout(() => { if (!started && id === speakId) onState?.("ไม่มีเสียงออก (ระบบไม่เริ่มพูด)"); }, 1500);
+      setTimeout(() => {
+        if (started || id !== speakId) return;
+        if (isIOS) { onState?.("ไม่มีเสียงออก (ระบบไม่เริ่มพูด)"); return; }
+        tts.cancel(); toServer("สั่งพูดแล้วเครื่องไม่เริ่มพูด"); speakServer(text, slow, onState, done);
+      }, 1500);
     }, 1500);
   };
-  A.hush = () => { try { tts && tts.cancel(); } catch {} };
+  A.hush = () => { try { tts && tts.cancel(); } catch {} stopAudio(); };
 
   // ---------- จับเสียงพูด ----------
   A.SR = window.SpeechRecognition || window.webkitSpeechRecognition;

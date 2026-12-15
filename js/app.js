@@ -742,7 +742,8 @@
   function soundTest() {
     A.header("🔈 ทดสอบเสียง");
     const tts = window.speechSynthesis;
-    const voices = tts ? tts.getVoices().filter(v => /^en/i.test(v.lang)).length : 0;
+    const voices = A.enVoiceCount();
+    const server = A.ttsMode() === "server";
     A.render(`
       <div class="card pop-in">
         <p>กดปุ่มด้านล่าง ควรได้ยิน <b>เสียงติ๊ง</b> แล้วตามด้วยเสียงพูด <b>"Hello! Can you hear me?"</b></p>
@@ -751,7 +752,10 @@
           <div><span>เสียงติ๊ง</span><b id="sBeep">-</b></div>
           <div><span>เสียงอ่าน</span><b id="sTts">-</b></div>
           <div><span>เสียงภาษาอังกฤษในเครื่อง</span><b>${tts ? voices + " เสียง" : "ไม่รองรับ"}</b></div>
+          <div><span>ระบบเสียงอ่านที่ใช้</span><b>${server ? "เสียงจากเซิร์ฟเวอร์ (ต้องต่อเน็ต)" : "เสียงในเครื่อง"}</b></div>
         </div>
+        ${server && A.ttsReason ? `<p class="muted small">เหตุผล: ${esc(A.ttsReason)}</p>` : ""}
+        ${server && tts ? `<div class="actions"><button class="btn alt" id="devTts">🔁 ลองใช้เสียงในเครื่องอีกครั้ง</button></div>` : ""}
         <p class="muted small">ถ้าไม่ได้ยินทั้งสองเสียง: กดปุ่มเพิ่มเสียงข้างเครื่องระหว่างทดสอบ, ปิดโหมดเงียบ, และตรวจว่าไม่ได้ต่อหูฟังบลูทูธค้างไว้</p>
       </div>
       <div class="actions"><button class="btn alt" id="back">⬅ กลับ</button></div>`);
@@ -764,6 +768,7 @@
       } catch (e) { b.textContent = "ผิดพลาด"; }
       setTimeout(() => A.speak("Hello! Can you hear me?", false, msg => { const el = A.byId("sTts"); if (el) el.textContent = msg; }), 600);
     };
+    const dev = A.byId("devTts"); if (dev) dev.onclick = () => { A.resetTts(); soundTest(); };
     A.byId("back").onclick = home;
   }
 

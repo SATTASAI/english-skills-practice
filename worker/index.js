@@ -240,14 +240,42 @@ async function stt(req, env) {
   return json(req, { text: String((r && r.text) || "").trim(), model: STT_MODEL.split("/").pop() });
 }
 
+// อ่านออกเสียงจากเซิร์ฟเวอร์ (สำรองให้เครื่องที่ไม่มีเสียงอ่านในเครื่อง เช่น Android บางรุ่น / เบราว์เซอร์ในแอป LINE, Facebook)
+// แคชไว้ที่ขอบเครือข่าย 1 ปี คำเดิมเรียก AI ครั้งเดียว
+const TTS_MODEL = "@cf/deepgram/aura-2-en";
+const TTS_OK = /^[A-Za-z0-9 .,!?'’:;"-]{1,400}$/;
+async function ttsAudio(req, env, url, ctx) {
+  const text = String(url.searchParams.get("t") || "").replace(/\s+/g, " ").trim();
+  if (!TTS_OK.test(text)) return bad(req, "ข้อความไม่ถูกต้อง", 400);
+  const cache = typeof caches !== "undefined" && caches.default;
+  const key = new Request(`https://tts.cache/${TTS_MODEL}?t=${encodeURIComponent(text)}`);
+  const hit = cache && await cache.match(key);
+  const hdr = { "Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=31536000, immutable", ...corsHeaders(req) };
+  if (hit) return new Response(hit.body, { headers: hdr });
+  if (!env.AI) return bad(req, "ระบบเสียงยังไม่พร้อม", 503);
+  let buf;
+  try {
+    const r = await env.AI.run(TTS_MODEL, { text, speaker: "luna", encoding: "mp3" }, { returnRawResponse: true });
+    if (!r.ok) throw new Error("status " + r.status);
+    buf = await r.arrayBuffer();
+  } catch (e) { console.error("tts error", e && e.message); return bad(req, "AI:" + String((e && e.message) || e).slice(0, 80), 502); }
+  if (!buf || buf.byteLength < 200) return bad(req, "สร้างเสียงไม่ได้", 502);
+  if (cache) {
+    const p = cache.put(key, new Response(buf, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=31536000" } }));
+    ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
+  }
+  return new Response(buf, { headers: hdr });
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(req) : new Response("Not found", { status: 404 });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
     try {
       const r = `${req.method} ${url.pathname}`;
       if (r === "POST /api/stt") return await stt(req, env);
+      if (r === "GET /api/tts") return await ttsAudio(req, env, url, ctx);
       await ensureSchema(env.DB);
       if (r === "POST /api/join") return await join(req, env);
       if (r === "POST /api/sync") return await sync(req, env);

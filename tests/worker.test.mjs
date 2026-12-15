@@ -80,3 +80,20 @@ test("CORS อนุญาตเฉพาะโดเมนของเกม �
   const a = await worker.fetch(new Request("https://english.test/index.html"), env);
   assert.equal(await a.text(), "asset");
 });
+
+test("อ่านออกเสียงจากเซิร์ฟเวอร์: คืน mp3 และปฏิเสธข้อความแปลก", async () => {
+  const runs = [];
+  const AI = { run: async (model, input, opt) => { runs.push({ model, input, opt }); return new Response(new Uint8Array(500), { headers: { "Content-Type": "audio/mpeg" } }); } };
+  const { call } = setup(worker, { AI });
+  const ok = await call("GET", "/api/tts?t=" + encodeURIComponent("Hello! Can you hear me?"));
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("Content-Type"), "audio/mpeg");
+  assert.match(ok.headers.get("Cache-Control"), /max-age=31536000/);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].input.text, "Hello! Can you hear me?");
+  assert.equal((await call("GET", "/api/tts?t=" + encodeURIComponent("<script>"))).status, 400);
+  assert.equal((await call("GET", "/api/tts?t=")).status, 400);
+  assert.equal((await call("GET", "/api/tts?t=" + "a".repeat(401))).status, 400);
+  const { call: noAi } = setup(worker);
+  assert.equal((await noAi("GET", "/api/tts?t=cat")).status, 503);
+});
